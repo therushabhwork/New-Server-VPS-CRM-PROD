@@ -994,7 +994,8 @@ html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-opt
   word-break: break-word !important;
 }
 
-html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-option:hover {
+html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-option:hover,
+html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-option.is-highlighted {
   background: #f1f5f9 !important;
 }
 
@@ -1021,5 +1022,139 @@ html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-emp
 
   html body #root :is(.layout--admin, .layout--user) .legacy-searchable-select-list {
     max-height: min(210px, 35vh) !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CUSTOMER SEARCH & NON-EDITABLE CUSTOMER DETAILS PREVIEW (RED THEME)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body #root :is(.layout--admin, .layout--user) .customer-search-section {
+  position: relative !important;
+  width: 100% !important;
+  margin-bottom: 0.9rem !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-search-label {
+  display: block !important;
+  margin-bottom: 0.35rem !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .add-account-landscape-form input.customer-search-input,
+html body #root :is(.layout--admin, .layout--user) input.customer-search-input {
+  width: 100% !important;
+  min-height: 2.35rem !important;
+  height: 2.35rem !important;
+  padding: 0.4rem 0.75rem !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 0.84rem !important;
+  font-weight: 500 !important;
+  box-sizing: border-box !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .add-account-landscape-form input.customer-search-input:focus,
+html body #root :is(.layout--admin, .layout--user) input.customer-search-input:focus {
+  border-color: #c60016 !important;
+  box-shadow: 0 0 0 2px rgba(198, 0, 22, 0.12) !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .add-account-landscape-form input.customer-search-input.is-error,
+html body #root :is(.layout--admin, .layout--user) input.customer-search-input.is-error {
+  border-color: #c60016 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-search-selected-note {
+  margin-top: 0.5rem !important;
+  font-size: 0.82rem !important;
+  color: #334155 !important;
+  line-height: 1.4 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview {
+  width: 100% !important;
+  margin-bottom: 1.25rem !important;
+  background: #ffffff !important;
+  border: 1px solid #fecdd3 !important;
+  border-left: 3px solid #c60016 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-header {
+  padding: 0.65rem 1.15rem !important;
+  background: #fff1f2 !important;
+  border-bottom: 1px solid #ffe4e6 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-header h3 {
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: #9f1239 !important;
+  line-height: 1.3 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: 2rem !important;
+  row-gap: 0.65rem !important;
+  padding: 1rem 1.15rem 1.1rem !important;
+  background: #ffffff !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-row {
+  display: grid !important;
+  grid-template-columns: 145px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 0.75rem !important;
+  min-width: 0 !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-label {
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  line-height: 1.35 !important;
+  word-break: break-word !important;
+}
+
+html body #root :is(.layout--admin, .layout--user) .customer-details-preview-value {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 2.2rem !important;
+  padding: 0.4rem 0.75rem !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 6px !important;
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  word-break: break-word !important;
+  user-select: text !important;
+  cursor: not-allowed !important;
+}
+
+@media (max-width: 960px) {
+  html body #root :is(.layout--admin, .layout--user) .customer-details-preview-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 0.6rem !important;
+    padding: 0.85rem 0.95rem !important;
+  }
+
+  html body #root :is(.layout--admin, .layout--user) .customer-details-preview-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.3rem !important;
   }
 }

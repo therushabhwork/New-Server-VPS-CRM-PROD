@@ -41,6 +41,7 @@ const SearchableSelectField = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
   const containerRef = useRef(null)
   const searchInputRef = useRef(null)
 
@@ -95,6 +96,34 @@ const SearchableSelectField = ({
     setSearchQuery('')
   }
 
+  useEffect(() => {
+    setHighlightedIndex(0)
+  }, [searchQuery, isOpen])
+
+  const handleSearchKeyDown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      if (filteredOptions.length === 0) return
+      setHighlightedIndex((prev) => (prev + 1 < filteredOptions.length ? prev + 1 : 0))
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (filteredOptions.length === 0) return
+      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : filteredOptions.length - 1))
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (filteredOptions.length > 0) {
+        const targetOption = filteredOptions[highlightedIndex] || filteredOptions[0]
+        if (targetOption) {
+          handleSelect(targetOption.value)
+        }
+      }
+    }
+  }
+
   return (
     <div ref={containerRef} className="legacy-searchable-select">
       <button
@@ -141,6 +170,7 @@ const SearchableSelectField = ({
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Search..."
               aria-label={`Search ${name}`}
               className="legacy-searchable-select-search"
@@ -165,8 +195,9 @@ const SearchableSelectField = ({
             ) : null}
 
             {filteredOptions.length > 0 ? (
-              filteredOptions.map((option) => {
+              filteredOptions.map((option, index) => {
                 const isSelected = option.value === value
+                const isHighlighted = index === highlightedIndex
                 return (
                   <li key={option.value}>
                     <button
@@ -176,7 +207,7 @@ const SearchableSelectField = ({
                       onClick={() => handleSelect(option.value)}
                       className={`legacy-searchable-select-option ${
                         isSelected ? 'is-active' : ''
-                      }`}
+                      } ${isHighlighted ? 'is-highlighted' : ''}`.trim()}
                     >
                       {option.label}
                     </button>

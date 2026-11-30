@@ -408,18 +408,50 @@ const enrichBoardDataWithQuotationFields = (boardData, quotations = [], availabl
   return { ...boardData, records, rowsByStage }
 }
 
-const getRowSortTime = (row = {}) => {
-  const candidate = (
-    row.lastReassignedAt
-    || row.raw?.lastReassignedAt
-    || row.accountDate
-    || row.raw?.accountDate
-    || row.createdAt
-    || row.raw?.createdAt
-    || 0
-  )
-  const time = new Date(candidate).getTime()
+const parseTimestampMs = (value) => {
+  if (!value) return 0
+  const time = new Date(value).getTime()
   return Number.isNaN(time) ? 0 : time
+}
+
+const getCalendarDayKey = (value) => {
+  if (!value) return ''
+  const str = String(value).trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10)
+  const parsed = new Date(str)
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10)
+}
+
+const getRowSortTime = (row = {}) => {
+  const createdMs = Math.max(
+    parseTimestampMs(row.createdAt),
+    parseTimestampMs(row.raw?.createdAt)
+  )
+  const activityMs = Math.max(
+    parseTimestampMs(row.lastReassignedAt),
+    parseTimestampMs(row.raw?.lastReassignedAt),
+    parseTimestampMs(row.statusUpdatedAt),
+    parseTimestampMs(row.raw?.statusUpdatedAt),
+    parseTimestampMs(row.updatedAt),
+    parseTimestampMs(row.raw?.updatedAt),
+    createdMs
+  )
+
+  const accountDateRaw = row.accountDate || row.raw?.accountDate
+  const accountDateMs = parseTimestampMs(accountDateRaw)
+
+  if (activityMs > 0) {
+    if (accountDateMs > 0 && createdMs > 0) {
+      const accountDay = getCalendarDayKey(accountDateRaw)
+      const createdDay = getCalendarDayKey(row.createdAt || row.raw?.createdAt)
+      if (accountDay && createdDay && accountDay !== createdDay && accountDateMs > activityMs) {
+        return accountDateMs
+      }
+    }
+    return activityMs
+  }
+
+  return accountDateMs
 }
 
 const compareAccountRows = (left = {}, right = {}) => {

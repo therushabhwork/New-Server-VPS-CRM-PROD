@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import LegacyFormField from '../../components/accounts/LegacyFormField'
 import LegacyFormSection from '../../components/accounts/LegacyFormSection'
 import WizardStepper from '../../components/accounts/WizardStepper'
+import CustomerDetailsPreview from '../../components/accounts/CustomerDetailsPreview'
 import { normalizeAccountRecord } from '../../features/adminAccounts/adapters/normalizeAccountRecord'
 import { getCrmOwnerOptions } from '../../features/users/crmUserDirectory'
 import {
@@ -1139,8 +1140,8 @@ const AddAccountWizard = () => {
               </label>
               
               {isExistingCustomer && (
-                <div className="mb-6 relative w-full max-w-md">
-                  <label className="block text-[11px] font-medium mb-1 text-slate-500">
+                <div className="customer-search-section">
+                  <label className="customer-search-label">
                     Customer Search <span className="text-red-600">*</span>
                   </label>
                   <input
@@ -1153,7 +1154,7 @@ const AddAccountWizard = () => {
                       setSelectedSource(null)
                     }}
                     placeholder="Start typing the customer name (e.g. Tata, Demo)"
-                    className={`w-full max-w-md py-1.5 px-2 text-sm border rounded outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-shadow ${errors.customer ? 'border-red-500 admin-add-deal-input-error' : 'border-gray-300'}`}
+                    className={`customer-search-input ${errors.customer ? 'is-error admin-add-deal-input-error' : ''}`.trim()}
                   />
                   {errors.customer && <p className="text-xs text-red-600 mt-1 legacy-form-error-message">{errors.customer}</p>}
                   {filteredCustomers.length > 0 && !selectedCustomerId && (
@@ -1175,7 +1176,7 @@ const AddAccountWizard = () => {
                     </div>
                   )}
                   {selectedCustomerId && customerSearch.trim() && (
-                    <div className="mt-2 text-sm text-green-700 bg-green-50 p-2 rounded border border-green-100">
+                    <div className="customer-search-selected-note">
                       Selected: <strong>{customerSearch}</strong>. Details auto-filled!
                     </div>
                   )}
@@ -1184,21 +1185,7 @@ const AddAccountWizard = () => {
 
               {isExistingCustomer ? (
                 selectedCustomerId ? (
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 mb-6">
-                    <h3 className="text-base font-bold text-slate-800 mb-3 border-b border-slate-200 pb-2">Customer Details (Non-Editable)</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                      <div><span className="font-semibold text-slate-600">Customer Name:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.customerName || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Product Category:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.productCategory || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Customer Category:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.accountCategory || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Project Name:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.projectName || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Customer Owner:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.accountOwner || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">State:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.state || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Customer Status:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.accountState || 'converted'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Industry Type:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.industryType || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">Address:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.address || '-'}</span></div>
-                      <div><span className="font-semibold text-slate-600">GSTIN:</span> <span className="text-slate-900 font-medium">{persistedCustomerDetails?.gstin || '-'}</span></div>
-                    </div>
-                  </div>
+                  <CustomerDetailsPreview details={persistedCustomerDetails} />
                 ) : null
               ) : (
                 (() => {
