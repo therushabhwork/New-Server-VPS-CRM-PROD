@@ -943,6 +943,45 @@ const updateLead = async (actor, leadId, payload) => {
     }
   }
 
+  // Isolated inline PO Value update: persist only poValue in MongoDB leads collection
+  // without changing status/stage or touching the MongoDB deals collection.
+  if (Boolean(payload?.isOnlyPoValueUpdate) && !isPoConversionTarget) {
+    const rawPo = payload.poValue !== undefined ? payload.poValue : payload.dealValue
+    const numericPoValue = rawPo === '' || rawPo === null || rawPo === undefined ? 0 : Number(rawPo)
+    const safePoValue = Number.isFinite(numericPoValue) ? numericPoValue : 0
+    const { getMongoModel } = require('../models/mongoModels')
+    const Lead = getMongoModel('leads')
+
+    if (Lead) {
+      await Lead.updateMany(
+        { $or: buildLeadIdMatchFilters(leadId) },
+        {
+          $set: {
+            poValue: safePoValue,
+            'formData.poValue': safePoValue,
+            'data.poValue': safePoValue,
+            updatedAt: new Date().toISOString(),
+          },
+        }
+      )
+    }
+
+    const updatedLead = await leadRepository.findLeadById(normalizeLeadId(leadId))
+    if (!updatedLead) {
+      throw new AppError('Lead not found.', 404)
+    }
+
+    await emitLeadRealtime({
+      action: 'updated',
+      lead: updatedLead,
+      actor,
+      assignedUserId: updatedLead.assignedUserId || updatedLead.ownerUserId || updatedLead.ownerId || updatedLead.assignedTo,
+      previousLead: existingLead,
+    })
+
+    return augmentLeadWithOwnerCode(updatedLead)
+  }
+
   const leadPayload = await buildLeadPayload(payload, actor, existingLead)
   let updatedLead = await leadRepository.updateLead(normalizeLeadId(leadId), leadPayload)
 
@@ -1191,7 +1230,7 @@ const updateLead = async (actor, leadId, payload) => {
         }
       ).catch(() => {})
     }
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1230,7 +1269,7 @@ const updateLead = async (actor, leadId, payload) => {
         }
       ).catch(() => {})
     }
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1266,7 +1305,7 @@ const updateLead = async (actor, leadId, payload) => {
         }
       ).catch(() => {})
     }
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1299,7 +1338,7 @@ const updateLead = async (actor, leadId, payload) => {
         }
       ).catch(() => {})
     }
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1318,7 +1357,7 @@ const updateLead = async (actor, leadId, payload) => {
     const nextProjectName = payload.projectName !== undefined ? payload.projectName : payload.dealName
     const { getMongoModel } = require('../models/mongoModels')
     const Deal = getMongoModel('deals')
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1353,7 +1392,7 @@ const updateLead = async (actor, leadId, payload) => {
   const resolvedStatusLabel = KNOWN_STATUS_LABELS[normalizedTargetStage] || (targetStage ? String(targetStage).replace(/_/g, ' ') : '')
 
   // Multi-collection status sync for remaining statuses (excluding convert_to_po and quotation_sent which have dedicated handlers)
-  if (normalizedTargetStage && normalizedTargetStage !== 'convert_to_po' && normalizedTargetStage !== 'quotation_sent') {
+  if (!payload.preserveStatus && !payload.isOnlyPoValueUpdate && normalizedTargetStage && normalizedTargetStage !== 'convert_to_po' && normalizedTargetStage !== 'quotation_sent') {
     const { getMongoModel } = require('../models/mongoModels')
     const LeadModel = getMongoModel('leads')
     const DealModel = getMongoModel('deals')
@@ -1415,7 +1454,7 @@ const updateLead = async (actor, leadId, payload) => {
   if (isQuotationSentTarget) {
     const { getMongoModel } = require('../models/mongoModels')
     const Deal = getMongoModel('deals')
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
@@ -1460,7 +1499,7 @@ const updateLead = async (actor, leadId, payload) => {
       ).catch(() => {})
     }
 
-    if (Deal) {
+    if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
       await Deal.updateMany(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {

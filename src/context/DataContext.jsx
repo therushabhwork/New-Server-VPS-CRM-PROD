@@ -821,15 +821,16 @@ export const DataProvider = ({ children }) => {
     try {
       await refreshAccountStorageStatus()
       const updated = await leadApi.updateLead(id, updates)
+      const isIsolatedPoUpdate = Boolean(updates?.skipDealSync || updates?.isOnlyPoValueUpdate)
       const targetPo = updates.poValue !== undefined ? updates.poValue : (updates.dealValue !== undefined ? updates.dealValue : updated?.poValue)
       const account = enrichRealtimeRecord(SOCKET_ENTITY_TYPES.ACCOUNT, {
         ...updated,
-        ...(targetPo !== undefined ? { poValue: targetPo, dealValue: targetPo } : {}),
+        ...(targetPo !== undefined ? (isIsolatedPoUpdate ? { poValue: targetPo } : { poValue: targetPo, dealValue: targetPo }) : {}),
       })
 
       setFrontendAccounts((prev) => replaceById(prev, account))
 
-      if (targetPo !== undefined) {
+      if (targetPo !== undefined && !isIsolatedPoUpdate) {
         setDeals((prev) => prev.map((deal) => {
           if (String(deal.accountId) === String(id) || String(deal.id) === String(account.dealId) || String(deal.legacyId) === String(id)) {
             return {

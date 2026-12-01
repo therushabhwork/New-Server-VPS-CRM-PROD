@@ -327,9 +327,8 @@ const listLeadsForActor = async (actor, options = {}) => {
     query = query.skip((page - 1) * limit).limit(limit)
     const records = await query.lean()
     const mapped = records.map(mapLeadRow).filter(Boolean)
-    const enriched = await enrichLeadsWithDealsPoValue(mapped)
     return {
-      records: enriched,
+      records: mapped,
       total,
       page,
       limit,
@@ -338,8 +337,7 @@ const listLeadsForActor = async (actor, options = {}) => {
   }
 
   const records = await query.lean()
-  const mapped = records.map(mapLeadRow).filter(Boolean)
-  return enrichLeadsWithDealsPoValue(mapped)
+  return records.map(mapLeadRow).filter(Boolean)
 }
 
 const listAssignedLeads = async (userId) => {
@@ -465,18 +463,12 @@ const listCreatedLeadsForActor = async (actor, filters = {}) => {
 
 const findLeadById = async (leadId) => {
   const record = await Lead.findOne(mergeFilters(byLegacyId(leadId), visibleFilter)).lean()
-  const mapped = mapLeadRow(record)
-  if (!mapped) return null
-  const [enriched] = await enrichLeadsWithDealsPoValue([mapped])
-  return enriched || mapped
+  return mapLeadRow(record) || null
 }
 
 const findLeadByIdForActor = async (leadId, actor, options = {}) => {
   const record = await Lead.findOne(mergeFilters(byLegacyId(leadId), buildLeadScopeFilter(actor, options), visibleFilter)).lean()
-  const mapped = mapLeadRow(record)
-  if (!mapped) return null
-  const [enriched] = await enrichLeadsWithDealsPoValue([mapped])
-  return enriched || mapped
+  return mapLeadRow(record) || null
 }
 
 const createLead = async (payload) => {

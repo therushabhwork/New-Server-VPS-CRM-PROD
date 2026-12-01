@@ -934,6 +934,7 @@ const AccountDetailsDrawer = ({
 
     const handleFieldAutoSave = async (fieldKey, newValue) => {
     if (!onSaveAccount) return false
+    const isPoValueKey = fieldKey === 'poValue'
     const isStatusKey = fieldKey === 'status' || fieldKey === 'stage' || fieldKey === 'accountStatus'
     const isDescriptionKey = fieldKey === 'description'
     const cleanStatusVal = isStatusKey ? String(newValue || '').trim().toLowerCase() : ''
@@ -949,28 +950,40 @@ const AccountDetailsDrawer = ({
     }
     setForm(updatedForm)
 
-    const selectedOwner = ownerOptions.find((owner) => owner.name === updatedForm.accountOwner)
-    const updatePayload = {
-      ...buildUpdatePayload(updatedForm),
-      ...(isStatusKey ? {
-        status: cleanStatusVal,
-        stage: cleanStatusVal,
-        accountStatus: updatedForm.accountStatus,
-        accountState: updatedForm.accountState,
-        preserveStatus: false,
-      } : {
+    let updatePayload
+    if (isPoValueKey) {
+      const numericPo = newValue === '' || newValue === null || newValue === undefined ? 0 : Number(newValue)
+      updatePayload = {
+        poValue: Number.isFinite(numericPo) ? numericPo : 0,
+        isOnlyPoValueUpdate: true,
         preserveStatus: true,
-      }),
-      ...(isDescriptionKey ? {
-        lastUpdatedByName: user?.name || user?.username || 'Current User',
-        updatedBy: user?.id || null,
-      } : {}),
-      skipAutoConvert: true,
-      isSaveSettings: true,
-      ...(selectedOwner ? {
-        ownerId: selectedOwner.id,
-        assignedUserId: selectedOwner.id,
-      } : {}),
+        skipDealSync: true,
+        skipAutoConvert: true,
+      }
+    } else {
+      const selectedOwner = ownerOptions.find((owner) => owner.name === updatedForm.accountOwner)
+      updatePayload = {
+        ...buildUpdatePayload(updatedForm),
+        ...(isStatusKey ? {
+          status: cleanStatusVal,
+          stage: cleanStatusVal,
+          accountStatus: updatedForm.accountStatus,
+          accountState: updatedForm.accountState,
+          preserveStatus: false,
+        } : {
+          preserveStatus: true,
+        }),
+        ...(isDescriptionKey ? {
+          lastUpdatedByName: user?.name || user?.username || 'Current User',
+          updatedBy: user?.id || null,
+        } : {}),
+        skipAutoConvert: true,
+        isSaveSettings: true,
+        ...(selectedOwner ? {
+          ownerId: selectedOwner.id,
+          assignedUserId: selectedOwner.id,
+        } : {}),
+      }
     }
 
     const result = await onSaveAccount(account.id, updatePayload)

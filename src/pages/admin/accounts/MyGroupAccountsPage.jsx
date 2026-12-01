@@ -1057,16 +1057,17 @@ const activeStageParam = searchParams.get('stage')
     visibleStages.find((stage) => stage.key === activeStage)
     || boardData.stages.find((stage) => stage.key === activeStage)
 
+  const isLeadsOnlyBoard = variantKey === 'myAccounts' || variantKey === 'searchAccount'
   const convertedBoardRecords = useMemo(
     () => getAccountRowsWithRequiredFields(
       isConvertedAccountsView ? boardData.records.map(buildConvertedAccountsRow) : boardData.records,
-      deals
+      isLeadsOnlyBoard ? [] : deals
     ),
-    [boardData.records, isConvertedAccountsView, deals]
+    [boardData.records, isConvertedAccountsView, isLeadsOnlyBoard, deals]
   )
   const stageRows = useMemo(
-    () => getAccountRowsWithRequiredFields(boardData.rowsByStage[activeStage] || [], deals),
-    [activeStage, boardData.rowsByStage, deals]
+    () => getAccountRowsWithRequiredFields(boardData.rowsByStage[activeStage] || [], isLeadsOnlyBoard ? [] : deals),
+    [activeStage, boardData.rowsByStage, isLeadsOnlyBoard, deals]
   )
 
   const shouldShowAllStageRecords = variantKey === 'myAccounts' || variantKey === 'searchAccount' || !showStageTabs

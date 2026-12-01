@@ -20,7 +20,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { getCrmOwnerCode } from '../../../features/users/crmUserDirectory'
 import { leadApi } from '../../../services/leadApi'
 import { dealApi } from '../../../services/dealApi'
-import { exportAllAccountsAndDealsWorkbook } from '../../../utils/exportAllLeadsAndDeals'
+import { exportAllAccountsAndDealsWorkbook, isRajeshreeUser } from '../../../utils/exportAllLeadsAndDeals'
 import Modal from '../../../components/common/Modal'
 import Button from '../../../components/common/Button'
 import './AccountBoardHeaderActions.css'
@@ -54,6 +54,7 @@ const AccountBoardHeaderActions = ({
     view?.key === 'myAccounts' ||
     view?.queryValue === 'my-accounts' ||
     (typeof window !== 'undefined' && window.location.pathname.includes('/my-accounts'))
+  const canShowExcelIcon = (isAdmin && !isMyAccountsView) || (isMyAccountsView && isRajeshreeUser(user))
   const actions = view.titlebarActions || {}
   const [openMenu, setOpenMenu] = useState(null)
   const [pendingColumnKeys, setPendingColumnKeys] = useState(() => visibleColumns.map((column) => column.key))
@@ -71,7 +72,7 @@ const AccountBoardHeaderActions = ({
     if (isExportingExcel) return
     setIsExportingExcel(true)
     try {
-      await exportAllAccountsAndDealsWorkbook({ primary: 'accounts' })
+      await exportAllAccountsAndDealsWorkbook({ primary: 'accounts', user })
     } catch (error) {
       console.error('Failed to export leads & deals workbook:', error)
       alert('Failed to export data: ' + (error?.message || 'Unknown error'))
@@ -571,7 +572,7 @@ const AccountBoardHeaderActions = ({
         </div>
       ) : null}
 
-      {isAdmin && !isMyAccountsView ? (
+      {canShowExcelIcon ? (
         <button
           type="button"
           className="account-board-header-icon-btn account-board-header-icon-btn-excel"

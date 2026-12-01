@@ -59,7 +59,7 @@ import { calendarApi } from '../../services/calendarApi'
 import { exportCsvWorkbook, exportExcelWorkbook } from '../../utils/excelExport'
 import { capitalize, formatCurrency, formatDate, formatNumber, getStatusColor } from '../../utils/helpers'
 import { DEAL_STATUS } from '../../utils/constants'
-import { exportAllAccountsAndDealsWorkbook } from '../../utils/exportAllLeadsAndDeals'
+import { exportAllAccountsAndDealsWorkbook, isRajeshreeUser } from '../../utils/exportAllLeadsAndDeals'
 import Quotations from '../quotations/Quotations'
 import { UnifiedQuotationDropdownButton } from '../admin/quotations/quotationShared'
 import '../admin/quotations/AdminQuotationsPage.css'
@@ -1315,13 +1315,14 @@ const Deals = ({ isAdmin = false, variantKey = 'default', customViewDefinition =
   }, [rawDeals])
   const { user } = useAuth()
   const isEffectiveAdmin = Boolean(isAdmin || user?.role === 'admin' || user?.role === 'super_admin')
+  const canShowDealsExcelIcon = isEffectiveAdmin || isRajeshreeUser(user)
   const [isExportingExcelAll, setIsExportingExcelAll] = useState(false)
 
   const handleExportAllCollections = async () => {
     if (isExportingExcelAll) return
     setIsExportingExcelAll(true)
     try {
-      await exportAllAccountsAndDealsWorkbook({ primary: 'deals' })
+      await exportAllAccountsAndDealsWorkbook({ primary: 'deals', user })
       if (typeof addNotification === 'function') {
         addNotification('success', 'Excel Export Complete', 'Downloaded all leads & deals from MongoDB.')
       }
@@ -5644,7 +5645,7 @@ const Deals = ({ isAdmin = false, variantKey = 'default', customViewDefinition =
               >
                 <FaSyncAlt />
               </button>
-              {isEffectiveAdmin ? (
+              {canShowDealsExcelIcon ? (
                 <button
                   type="button"
                   className="deals-ownerwise-toolbar-icon deals-ownerwise-toolbar-icon-excel-btn"
@@ -5935,7 +5936,7 @@ const Deals = ({ isAdmin = false, variantKey = 'default', customViewDefinition =
                 <FaPlus />
                 <span>Add Deal</span>
               </button>
-              {isEffectiveAdmin ? (
+              {canShowDealsExcelIcon ? (
                 <button
                   type="button"
                   className="deals-board-toolbar-icon deals-board-toolbar-icon-excel-btn"
@@ -6458,7 +6459,7 @@ const Deals = ({ isAdmin = false, variantKey = 'default', customViewDefinition =
               >
                 <FaSyncAlt />
               </button>
-              {isEffectiveAdmin ? (
+              {canShowDealsExcelIcon ? (
                 <button
                   type="button"
                   className="deals-crm-toolbar-icon deals-crm-toolbar-icon-excel-btn"

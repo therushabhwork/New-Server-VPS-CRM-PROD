@@ -7,6 +7,28 @@ import {
   GROUP_ACCOUNTS_COLUMNS,
   getColumnTextValue,
 } from '../features/adminAccounts/config/accountBoardColumns'
+import {
+  getCrmOwnerCode,
+  isSameCrmOwner,
+} from '../features/users/crmUserDirectory'
+
+/**
+ * Checks whether the current user is Rajeshree (used to grant Excel export icon
+ * on My Accounts and Deals View exclusively for Rajeshree among non-admin users).
+ */
+export const isRajeshreeUser = (user) => {
+  if (!user) return false
+  const identityValues = [
+    user.name,
+    user.username,
+    user.ownerDisplayName,
+    user.email,
+  ]
+    .map((value) => String(value || '').trim().toLowerCase())
+    .filter(Boolean)
+
+  return identityValues.some((value) => value.includes('rajeshree'))
+}
 
 /**
  * Normalizes string values for case-insensitive matching.
@@ -140,13 +162,108 @@ const calculateAutoFitColumnWidths = (rows = []) => {
 }
 
 /**
- * Enterprise CRM utility to download all data from MongoDB leads, deals, and quotations collections
+ * Strict per-user ownership check across User ID, Owner Code, Name, and Email ID.
+ * Ensures isolated user exports contain zero cross-owner data.
+ */
+const isRecordOwnedByUser = (record = {}, user = null) => {
+  if (!user || !record) return false
+  const target = record.rawDeal || record.raw || record.data || record
+
+  const currentUserId = String(user.id || user._id || '').trim()
+  const currentOwnerCode = String(user.ownerCode || getCrmOwnerCode(user.name) || '').trim().toLowerCase()
+  const currentUserNames = [user.name, user.username, user.ownerDisplayName]
+    .map((val) => String(val || '').trim().toLowerCase())
+    .filter(Boolean)
+  const currentUserEmail = String(user.email || user.mail || '').trim().toLowerCase()
+
+  // 1. User ID match
+  const recordUserIds = [
+    target.userId,
+    target.ownerUserId,
+    target.ownerId,
+    target.assignedTo,
+    target.assignedUserId,
+    target.createdBy,
+    record.userId,
+    record.ownerUserId,
+    record.ownerId,
+    record.assignedTo,
+    record.createdBy,
+  ].map((val) => String(val || '').trim()).filter(Boolean)
+  if (currentUserId && recordUserIds.some((id) => id === currentUserId)) {
+    return true
+  }
+
+  // 2. Owner Code match
+  const recordOwnerCodes = [
+    target.ownerCode,
+    target.accountOwnerCode,
+    target.dealOwnerCode,
+    record.ownerCode,
+    record.accountOwnerCode,
+    record.dealOwnerCode,
+  ].map((val) => String(val || '').trim().toLowerCase()).filter(Boolean)
+  if (currentOwnerCode && recordOwnerCodes.some((code) => code === currentOwnerCode)) {
+    return true
+  }
+
+  // 3. Name match
+  const recordOwnerNames = [
+    target.accountOwner,
+    target.accountOwnerName,
+    target.dealOwner,
+    target.dealOwnerDisplay,
+    target.ownerName,
+    target.assignedUserName,
+    target.addedBy,
+    target.addedByName,
+    target.createdByName,
+    record.accountOwner,
+    record.accountOwnerName,
+    record.dealOwner,
+    record.dealOwnerDisplay,
+    record.ownerName,
+    record.assignedUserName,
+    record.addedBy,
+    record.addedByName,
+    record.createdByName,
+  ].filter(Boolean)
+  if (currentUserNames.length > 0 && recordOwnerNames.some((candidate) => {
+    const norm = String(candidate).trim().toLowerCase()
+    return currentUserNames.includes(norm) || (user.name && isSameCrmOwner(candidate, user.name))
+  })) {
+    return true
+  }
+
+  // 4. Email ID match
+  const recordEmails = [
+    target.ownerEmail,
+    target.userEmail,
+    target.createdByEmail,
+    target.accountOwnerEmail,
+    target.dealOwnerEmail,
+    record.ownerEmail,
+    record.userEmail,
+    record.createdByEmail,
+    record.accountOwnerEmail,
+    record.dealOwnerEmail,
+  ].map((val) => String(val || '').trim().toLowerCase()).filter(Boolean)
+  if (currentUserEmail && recordEmails.some((email) => email === currentUserEmail)) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Enterprise CRM utility to download data from MongoDB leads, deals, and quotations collections
  * into an Excel (.xlsx) file, mirroring the frontend column structure and formatters.
  *
  * @param {Object} options
  * @param {'accounts' | 'deals'} options.primary - Which sheet should be Sheet 1 in the workbook.
+ * @param {Object|null} options.user - Logged-in user context for isolated per-user filtering.
  */
-export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' } = {}) => {
+export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts', user = null } = {}) => {
   // 1. Concurrently fetch full data from MongoDB leads, deals, and quotations collections
   const [leads, deals, quotations] = await Promise.all([
     leadApi.getLeads().catch((err) => {
@@ -162,6 +279,26 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
       return []
     }),
   ])
+
+  const isAdminUser = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'))
+  const shouldScopeToUser = Boolean(user && !isAdminUser)
+  const scopedLeads = shouldScopeToUser
+    ? (leads || []).filter((lead) => isRecordOwnedByUser(lead, user))
+    : (leads || [])
+  const scopedDeals = shouldScopeToUser
+    ? (deals || []).filter((deal) => isRecordOwnedByUser(deal, user))
+    : (deals || [])
+
+  const ownerIdentityParts = shouldScopeToUser
+    ? [
+        user.name || user.ownerDisplayName || user.username || '',
+        user.email || user.mail || '',
+        user.ownerCode || getCrmOwnerCode(user.name) || '',
+      ].filter(Boolean)
+    : []
+  const scopeLabel = shouldScopeToUser
+    ? `Owner: ${ownerIdentityParts.join(' | ')}`
+    : 'All Owners'
 
   // Get available users for resolving quotation userId to real name
   const availableUsers = (typeof authService?.getAvailableUsers === 'function' ? authService.getAvailableUsers() : []) || []
@@ -227,7 +364,7 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
   })
 
   // 3. Format Accounts rows matching frontend table columns with quotation enrichment
-  const accountsSheetRows = (leads || []).map((lead, idx) => {
+  const accountsSheetRows = (scopedLeads || []).map((lead, idx) => {
     const rowObj = { 'Sr. No.': idx + 1 }
 
     // Match best quotation from MongoDB quotations collection
@@ -275,7 +412,7 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
   })
 
   // 4. Format Deals rows matching frontend table columns with quotation enrichment
-  const dealsSheetRows = (deals || []).map((deal, idx) => {
+  const dealsSheetRows = (scopedDeals || []).map((deal, idx) => {
     const rowObj = { 'Sr. No.': idx + 1 }
 
     // Resolve Deal Number format (e.g. DL-00001)
@@ -314,17 +451,17 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
     const projectNameDisplay = deal.projectName || deal.title || deal.name || deal.data?.projectName || '-'
     const customerNameDisplay = deal.customerName || deal.accountName || deal.companyName || deal.data?.customerName || '-'
 
-    // Resolve Deal Value Currency
-    const dealVal = deal.amount ?? deal.value ?? deal.dealValue ?? null
-    const dealValueDisplay = (dealVal !== null && dealVal !== undefined && dealVal !== '')
-      ? `₹${Number(dealVal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : '-'
+    // Resolve Deal Value Currency (numeric for proper Excel currency formatting)
+    const dealValRaw = deal.amount ?? deal.value ?? deal.dealValue ?? null
+    const dealValNum = (dealValRaw !== null && dealValRaw !== undefined && dealValRaw !== '' && Number.isFinite(Number(dealValRaw)))
+      ? Number(dealValRaw)
+      : ''
 
-    // Resolve PO Value Currency
-    const poVal = deal.poValue ?? deal.data?.poValue ?? null
-    const poValueDisplay = (poVal !== null && poVal !== undefined && poVal !== '')
-      ? `₹${Number(poVal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : '-'
+    // Resolve PO Value Currency (numeric for proper Excel currency formatting)
+    const poValRaw = deal.poValue ?? deal.data?.poValue ?? null
+    const poValNum = (poValRaw !== null && poValRaw !== undefined && poValRaw !== '' && Number.isFinite(Number(poValRaw)))
+      ? Number(poValRaw)
+      : ''
 
     // Resolve Quotation Number and Owner from MongoDB quotations lookup
     const dealIdKey = String(deal.id || deal._id || deal.dealId || '').trim()
@@ -359,10 +496,10 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
     rowObj['Deal Owner'] = deal.dealOwnerDisplay || deal.dealOwner || deal.ownerName || '-'
     rowObj['Deal Type'] = deal.dealType || '-'
     rowObj['Deal Status'] = deal.stage || deal.status || 'New'
-    rowObj['Deal Value'] = dealValueDisplay
+    rowObj['Deal Value'] = dealValNum
     rowObj['Status Of Customer as per Quotation Given'] = deal.quotationCustomerStatus || deal.data?.quotationCustomerStatus || '-'
     rowObj['Status Of Customer as per Order Received'] = deal.orderCustomerStatus || deal.data?.orderCustomerStatus || '-'
-    rowObj['PO Value'] = poValueDisplay
+    rowObj['PO Value'] = poValNum
     rowObj['Job No.'] = deal.jobNo || deal.data?.jobNo || '-'
     rowObj['Quotation No.'] = resolvedQuotationNo
     rowObj['Quotation Owner Name'] = resolvedQuotationOwner
@@ -372,24 +509,127 @@ export const exportAllAccountsAndDealsWorkbook = async ({ primary = 'accounts' }
     return rowObj
   })
 
-  // 5. Create XLSX Workbook with Auto-Fit Column Widths
+  // 5. Build typed CRM Excel columns for both sheets
+  const accountsColumns = [
+    { key: 'Sr. No.', label: 'Sr. No.', type: 'integer', align: 'center', width: 8 },
+    ...GROUP_ACCOUNTS_COLUMNS.map((col) => {
+      const isDateCol = /date/i.test(col.key) || /date/i.test(col.label)
+      return {
+        key: col.label,
+        label: col.label,
+        type: isDateCol ? 'date' : 'text',
+        align: isDateCol ? 'center' : 'left',
+      }
+    }),
+  ]
+
+  const dealsColumns = [
+    { key: 'Sr. No.', label: 'Sr. No.', type: 'integer', align: 'center', width: 8 },
+    { key: 'Deal No.', label: 'Deal No.', type: 'text', align: 'left', width: 14 },
+    { key: 'Project Name', label: 'Project Name', type: 'text', align: 'left', width: 30 },
+    { key: 'Deal Date', label: 'Deal Date', type: 'date', align: 'center', width: 14 },
+    { key: 'Deal Owner', label: 'Deal Owner', type: 'text', align: 'left', width: 22 },
+    { key: 'Deal Type', label: 'Deal Type', type: 'text', align: 'left', width: 16 },
+    { key: 'Deal Status', label: 'Deal Status', type: 'text', align: 'left', width: 16 },
+    { key: 'Deal Value', label: 'Deal Value', type: 'currency', align: 'right', width: 18 },
+    { key: 'Status Of Customer as per Quotation Given', label: 'Status Of Customer as per Quotation Given', type: 'text', align: 'left', width: 26 },
+    { key: 'Status Of Customer as per Order Received', label: 'Status Of Customer as per Order Received', type: 'text', align: 'left', width: 26 },
+    { key: 'PO Value', label: 'PO Value', type: 'currency', align: 'right', width: 18 },
+    { key: 'Job No.', label: 'Job No.', type: 'text', align: 'left', width: 14 },
+    { key: 'Quotation No.', label: 'Quotation No.', type: 'text', align: 'left', width: 18 },
+    { key: 'Quotation Owner Name', label: 'Quotation Owner Name', type: 'text', align: 'left', width: 22 },
+    { key: 'Customer Name', label: 'Customer Name', type: 'text', align: 'left', width: 28 },
+    { key: 'Lost Order Reason', label: 'Lost Order Reason', type: 'text', align: 'left', width: 24 },
+  ]
+
+  // 6. Build certified SheetJS worksheets with CRM banner, headers, number formats & auto-fit widths
+  const buildFormattedSheet = ({ title, subtitle, columns, rows }) => {
+    const colCount = Math.max(columns.length, 1)
+    const aoa = [
+      ['SWATI SWITCHGEARS INDIA PVT. LTD.'],
+      [title],
+      [subtitle],
+      [],
+      columns.map((c) => c.label),
+    ]
+
+    ;(rows || []).forEach((row) => {
+      aoa.push(columns.map((col) => {
+        const val = row?.[col.key]
+        if (val === null || val === undefined || val === '') return '-'
+        if (typeof val === 'number') {
+          return Number.isFinite(val) ? val : '-'
+        }
+        const str = String(val)
+        return str.length > 32767 ? str.slice(0, 32767) : str
+      }))
+    })
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa)
+
+    // Merge banner rows across all columns
+    if (colCount > 1) {
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: colCount - 1 } },
+      ]
+    }
+
+    // Apply Excel number formats to numeric currency & integer cells
+    const dataStartRow = 5
+    for (let rIdx = 0; rIdx < (rows || []).length; rIdx += 1) {
+      const sheetRow = dataStartRow + rIdx
+      columns.forEach((col, cIdx) => {
+        if (col.type === 'currency' || col.type === 'integer') {
+          const cellRef = XLSX.utils.encode_cell({ r: sheetRow, c: cIdx })
+          const cell = ws[cellRef]
+          if (cell && cell.t === 'n') {
+            cell.z = col.type === 'currency' ? '#,##0.00' : '0'
+          }
+        }
+      })
+    }
+
+    // Auto-fit column widths
+    ws['!cols'] = columns.map((col) => {
+      let maxLen = String(col.label || '').length
+      ;(rows || []).forEach((row) => {
+        const val = row?.[col.key]
+        if (val !== null && val !== undefined) {
+          const len = String(val).length
+          if (len > maxLen) maxLen = len
+        }
+      })
+      const baseWidth = col.width ? Math.max(col.width, maxLen + 4) : maxLen + 4
+      return { wch: Math.min(Math.max(baseWidth, 12), 60) }
+    })
+
+    return ws
+  }
+
+  const accountsSheet = buildFormattedSheet({
+    title: 'Accounts Leads Export',
+    subtitle: `${scopeLabel} | Accounts / Leads Export (${accountsSheetRows.length} records)`,
+    columns: accountsColumns,
+    rows: accountsSheetRows,
+  })
+
+  const dealsSheet = buildFormattedSheet({
+    title: 'Deals Export',
+    subtitle: `${scopeLabel} | Deals Export (${dealsSheetRows.length} records)`,
+    columns: dealsColumns,
+    rows: dealsSheetRows,
+  })
+
   const workbook = XLSX.utils.book_new()
-  const accountsSheet = XLSX.utils.json_to_sheet(accountsSheetRows)
-  const dealsSheet = XLSX.utils.json_to_sheet(dealsSheetRows)
-
-  // Configure automatic column width stretch (auto-fit)
-  accountsSheet['!cols'] = calculateAutoFitColumnWidths(accountsSheetRows)
-  dealsSheet['!cols'] = calculateAutoFitColumnWidths(dealsSheetRows)
-
   const dateStamp = new Date().toISOString().slice(0, 10)
 
   if (primary === 'deals') {
-    // Primary Sheet 1: Deals, Sheet 2: Accounts
     XLSX.utils.book_append_sheet(workbook, dealsSheet, 'Deals')
     XLSX.utils.book_append_sheet(workbook, accountsSheet, 'Accounts')
     XLSX.writeFile(workbook, `Deals_Leads_Export_${dateStamp}.xlsx`)
   } else {
-    // Primary Sheet 1: Accounts, Sheet 2: Deals
     XLSX.utils.book_append_sheet(workbook, accountsSheet, 'Accounts')
     XLSX.utils.book_append_sheet(workbook, dealsSheet, 'Deals')
     XLSX.writeFile(workbook, `Accounts_Leads_Deals_Export_${dateStamp}.xlsx`)
