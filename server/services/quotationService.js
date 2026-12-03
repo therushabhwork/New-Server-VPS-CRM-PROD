@@ -334,7 +334,8 @@ const resolveQuoteNumber = async (body, existing, actor) => {
       .filter(Boolean)
   )
 
-  if (requestedQuoteNumber && isUploadQuotationPayload(body) && !existingNumbers.has(requestedQuoteNumber)) {
+  const isGeneratedQuotationPayload = Boolean(body.profileKey || body.profileName || (Array.isArray(body.revisions) && body.revisions.length > 0))
+  if (requestedQuoteNumber && isUploadQuotationPayload(body) && !isGeneratedQuotationPayload && !existingNumbers.has(requestedQuoteNumber)) {
     const formattedNumber = formatQuotationNumberWithRevision(requestedQuoteNumber, activeRevCode)
     return {
       quoteNumber: formattedNumber,
@@ -851,12 +852,30 @@ const buildAttachmentMetadata = (file = {}) => ({
   uploadedQuotationFilePath: file.storagePath || file.filename || '',
 })
 
-const mergeRevisionAttachment = (revisions, revisionCode, metadata) => {
-  if (!Array.isArray(revisions)) return revisions
-  return revisions.map((revision) => {
+const mergeRevisionAttachment = (revisions, revisionCode, metadata, fallbackRecord = {}) => {
+  const list = Array.isArray(revisions) ? revisions : []
+  let matched = false
+  const mapped = list.map((revision) => {
     const code = resolveQuotationRevisionCode(revision)
-    return code === revisionCode ? { ...revision, ...metadata } : revision
+    if (code === revisionCode) {
+      matched = true
+      return { ...revision, ...metadata }
+    }
+    return revision
   })
+  if (!matched) {
+    const revNo = parseInt(String(revisionCode || '').replace(/\D/g, ''), 10)
+    mapped.push({
+      revisionCode: revisionCode || 'R0',
+      revisionNo: Number.isNaN(revNo) ? 0 : revNo,
+      amount: fallbackRecord.totalAmount ?? fallbackRecord.amount ?? 0,
+      owner: fallbackRecord.quotationOwner || fallbackRecord.ownerName || fallbackRecord.createdByName || 'User',
+      date: fallbackRecord.quotationDate || new Date().toISOString().slice(0, 10),
+      status: fallbackRecord.status || 'Open',
+      ...metadata,
+    })
+  }
+  return mapped
 }
 
 const isPrivilegedQuotationAdmin = (actor) => {
@@ -932,7 +951,7 @@ module.exports = {
     const existingRevisions = Array.isArray(existing.revisions)
       ? existing.revisions
       : (Array.isArray(existing.data?.revisions) ? existing.data.revisions : null)
-    const updatedRevisions = mergeRevisionAttachment(existingRevisions, revisionCode, metadata)
+    const updatedRevisions = mergeRevisionAttachment(existingRevisions, revisionCode, metadata, existing)
 
     const updated = await quotationService.update(actor, id, {
       ...metadata,

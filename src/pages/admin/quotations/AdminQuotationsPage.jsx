@@ -595,16 +595,22 @@ const AdminQuotationsPage = ({ allowUsers = false, generatorPath = '/admin/quota
           setActiveTab('deal')
         }
       }
-    } else if ((accountIdParam || accountNoParam || accountNameParam) && rows.length > 0 && !revisionsModalRow && !viewRow) {
-      const targetMatch = rows.find((r) => {
-        const rCustId = r.raw?.customerId || r.raw?.selectedAccountId || ''
-        const rCustNo = r.raw?.accountNumber || r.accountNumber || ''
-        const rCustName = r.company || ''
-        if (accountIdParam && String(rCustId) === String(accountIdParam)) return true
-        if (accountNoParam && String(rCustNo) === String(accountNoParam)) return true
-        if (accountNameParam && String(rCustName).toLowerCase().includes(String(accountNameParam).toLowerCase())) return true
-        return false
-      })
+    } else if ((dealIdParam || accountIdParam || accountNoParam || accountNameParam) && rows.length > 0 && !revisionsModalRow && !viewRow) {
+      const targetMatch = (dealIdParam
+        ? rows.find((r) => {
+            const rDealId = r.raw?.dealId || r.raw?.sourceDealId || r.raw?.data?.dealId || r.dealNumber || ''
+            return String(rDealId) === String(dealIdParam)
+          })
+        : null)
+        || rows.find((r) => {
+          const rCustId = r.raw?.customerId || r.raw?.selectedAccountId || ''
+          const rCustNo = r.raw?.accountNumber || r.accountNumber || ''
+          const rCustName = r.company || ''
+          if (accountIdParam && String(rCustId) === String(accountIdParam)) return true
+          if (accountNoParam && String(rCustNo) === String(accountNoParam)) return true
+          if (accountNameParam && String(rCustName).toLowerCase().includes(String(accountNameParam).toLowerCase())) return true
+          return false
+        })
       if (targetMatch) {
         setRevisionsModalRow(targetMatch)
       }
@@ -2043,7 +2049,7 @@ const AdminQuotationsPage = ({ allowUsers = false, generatorPath = '/admin/quota
                 <span className="aqp-form-label aqp-form-label--required">Quote File</span>
                 <input
                   type="file"
-                  accept=".pdf,.xls,.xlsx,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  accept=".pdf,.xls,.xlsx,.csv,text/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className={`aqp-upload-file-input${uploadQuotationErrors.quoteFile ? ' aqp-upload-file-input--error' : ''}`}
                   onChange={handleUploadQuotationFileChange}
                 />

@@ -115,7 +115,14 @@ export const quotationApi = {
     const response = await apiClient.post(`/quotations/${encodeURIComponent(quotationId)}/attachment`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
-    return response.data?.data || response.data
+    const result = response.data?.data || response.data
+    if (result?.quotation) {
+      return {
+        ...result,
+        quotation: normalizeQuotationRecord(result.quotation),
+      }
+    }
+    return result
   },
 
   async approveQuotation(id, payload = {}) {

@@ -545,6 +545,11 @@ const buildQuotationFormFromExisting = (quotation = {}, nextQuotationNumber = ''
     isR1Locked: hasR1,
     isR2Locked: hasR2,
     isR3Locked: hasR3,
+    uploadedLineItemsName: '',
+    uploadedQuotationFile: null,
+    uploadedQuotationFileName: '',
+    uploadedQuotationFileSize: 0,
+    uploadedQuotationFileType: '',
     lineItems: clonedLineItems,
   }
 }
@@ -1113,11 +1118,15 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
     const otherServiceTotal = toNumber(quotation.otherServiceTotal || 0)
     const serviceTotalBeforeDiscount = toNumber(quotation.serviceTotalBeforeDiscount || serviceTotal)
     const validUntilSort = quotation.validUntil || ''
-    const quotationScope = quotation.quotationContext || (quotation.selectedAccountId ? 'account' : 'deal')
+    const rawCtx = String(quotation.quotationContext || quotation.quotationScope || quotation.data?.quotationContext || '').trim().toLowerCase()
+    const hasDeal = Boolean(quotation.dealId || quotation.dealName || quotation.sourceDealId || quotation.data?.dealId || quotation.data?.dealName)
+    const quotationScope = rawCtx === 'deal' || rawCtx === 'deals' || (hasDeal && !rawCtx)
+      ? 'deal'
+      : 'account'
 
     return {
       id: quotation.id || `quotation-${index}`,
-      num: quotation.quotationNumber || `Quotation ${index + 1}`,
+      num: quotation.quotationNumber || quotation.quoteNumber || quotation.data?.quotationNumber || quotation.data?.quoteNumber || `Quotation ${index + 1}`,
       oldQuotationNumber: oldQuoteNo,
       oldQuotationDate: oldQuoteDate,
       isOldQuotation: Boolean(quotation.isOldQuotation),
@@ -1158,6 +1167,7 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
       linkedAccount,
       originalIndex: index,
       quotationScope,
+      quotationContext: quotationScope,
       raw: quotation,
     }
   }, [normalizedAccounts])
@@ -1167,6 +1177,10 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
       .map((quotation, index) => buildQuotationRow(quotation, index))
       .sort((left, right) => new Date(right.dateSort || 0).getTime() - new Date(left.dateSort || 0).getTime())
   ), [buildQuotationRow, userQuotations])
+
+  const allQuotationRowsForRevisions = useMemo(() => (
+    quotations.map((quotation, index) => buildQuotationRow(quotation, index))
+  ), [buildQuotationRow, quotations])
 
   useEffect(() => {
     if (tabParam === 'accounts' || tabParam === 'account') {
@@ -1538,14 +1552,42 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
         setViewRowFromUrl(false)
       }
 
+      const revisionParam = searchParams.get('revision') || searchParams.get('quotationNumber') || searchParams.get('revisionQuote')
+      const dealIdParam = searchParams.get('dealId')
       const accountIdParam = searchParams.get('accountId')
       const accountNoParam = searchParams.get('accountNo')
-      if ((accountIdParam || accountNoParam) && quotationRows.length > 0 && !revisionsModalRow && !viewRow) {
-        const match = quotationRows.find((r) => {
-          const rCustId = r.raw?.customerId || r.raw?.selectedAccountId || ''
-          const rCustNo = r.raw?.accountNumber || r.accountNumber || ''
-          return (accountIdParam && String(rCustId) === String(accountIdParam)) || (accountNoParam && String(rCustNo) === String(accountNoParam))
+      if (revisionParam && allQuotationRowsForRevisions.length > 0 && !revisionsModalRow && !viewRow) {
+        const targetClean = String(revisionParam).trim().toLowerCase()
+        const targetBase = targetClean.replace(/-r\d+$/i, '')
+        const match = allQuotationRowsForRevisions.find((r) => {
+          const qNum = String(r.num || r.raw?.quotationNumber || r.raw?.quoteNumber || r.id || '').trim().toLowerCase()
+          const qBase = qNum.replace(/-r\d+$/i, '')
+          const qDealId = r.raw?.dealId || r.raw?.sourceDealId || r.raw?.data?.dealId || ''
+          if (qNum === targetClean) return true
+          if (targetBase && qBase === targetBase) {
+            if (dealIdParam && qDealId && String(qDealId) === String(dealIdParam)) return true
+            if (!dealIdParam) return true
+          }
+          return false
+        }) || allQuotationRowsForRevisions.find((r) => {
+          const qNum = String(r.num || r.raw?.quotationNumber || r.raw?.quoteNumber || r.id || '').trim().toLowerCase()
+          return targetBase && qNum.replace(/-r\d+$/i, '') === targetBase
         })
+        if (match) {
+          setRevisionsModalRow(match)
+        }
+      } else if ((dealIdParam || accountIdParam || accountNoParam) && allQuotationRowsForRevisions.length > 0 && !revisionsModalRow && !viewRow) {
+        const match = (dealIdParam
+          ? allQuotationRowsForRevisions.find((r) => {
+              const rDealId = r.raw?.dealId || r.raw?.sourceDealId || r.raw?.data?.dealId || ''
+              return String(rDealId) === String(dealIdParam)
+            })
+          : null)
+          || allQuotationRowsForRevisions.find((r) => {
+            const rCustId = r.raw?.customerId || r.raw?.selectedAccountId || ''
+            const rCustNo = r.raw?.accountNumber || r.accountNumber || ''
+            return (accountIdParam && String(rCustId) === String(accountIdParam)) || (accountNoParam && String(rCustNo) === String(accountNoParam))
+          })
         if (match) {
           setRevisionsModalRow(match)
         }
@@ -1562,7 +1604,7 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
 
     setViewRowFromUrl(true)
     setViewRow((currentValue) => (currentValue?.id === matchedRow.id ? currentValue : matchedRow))
-  }, [quotationRows, viewQuotationId, viewRowFromUrl, searchParams, revisionsModalRow, viewRow])
+  }, [quotationRows, allQuotationRowsForRevisions, viewQuotationId, viewRowFromUrl, searchParams, revisionsModalRow, viewRow])
 
   useEffect(() => {
     const draftQuotation = location.state?.quotationDraft
@@ -1913,6 +1955,11 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
       dealId: account?.quotationContext === 'deal' ? (account?.sourceDealId || account?.source_deal_id || account?.dealId || account?.id || '') : '',
       selectedAccountOwner: account?.accountOwnerName || account?.accountOwner || '',
       quotationContext: account?.quotationContext || (account?.sourceDealId || account?.dealId ? 'deal' : 'account'),
+      uploadedLineItemsName: '',
+      uploadedQuotationFile: null,
+      uploadedQuotationFileName: '',
+      uploadedQuotationFileSize: 0,
+      uploadedQuotationFileType: '',
       lineItems: autofillLineItems,
     }
   }
@@ -2216,7 +2263,7 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
       (quotationForm.quotationNumber && quotationForm.companyName?.trim())
     )
 
-    const isDealQuotation = quotationForm.quotationContext === 'deal' || (!quotationForm.selectedAccountId && quotationForm.clientAccountNumber)
+    const isDealQuotation = quotationForm.quotationContext === 'deal' || Boolean(quotationForm.dealId) || (!quotationForm.selectedAccountId && quotationForm.clientAccountNumber)
     const isAccountQuotation = quotationForm.quotationContext === 'account'
     if (isAccountQuotation && !hasAccountIdentity) {
       setBuilderError('A valid account must be selected before generating an account quotation.')
@@ -2350,8 +2397,14 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
     const targetAccountName = (quotationForm.accountName || quotationForm.companyName || '').trim()
     const targetDealName = (quotationForm.dealName || quotationForm.projectName || quotationForm.quotationSubject || '').trim()
 
+    const isRevisionSubmission = Boolean(
+      quotationForm.isRevision
+      || quotationForm.parentQuotationId
+      || (quotationForm.nextRevisionCode && quotationForm.nextRevisionCode !== 'R0')
+    )
+
     const payload = {
-      quotationNumber: quotationForm.quotationNumber.trim() || nextQuotationNumber,
+      quotationNumber: isRevisionSubmission ? (quotationForm.quotationNumber.trim() || nextQuotationNumber) : '',
       clientName: quotationForm.contactPerson || targetAccountName || quotationForm.clientAccountNumber,
       companyName: targetAccountName,
       customerName: targetAccountName,
@@ -2477,9 +2530,12 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
         const revisionCode = result.data.revisionCode || (result.data.revisionNo === 0 ? 'R0' : result.data.revisionNo ? `R${result.data.revisionNo}` : 'R0')
         const uploadResult = await quotationApi.uploadQuotationAttachment(result.data.id, quotationForm.uploadedQuotationFile, revisionCode)
         if (uploadResult?.quotation) result.data = uploadResult.quotation
+        await refreshQuotations?.()
       } catch (error) {
         addNotification('warning', 'Attachment not saved', error.response?.data?.message || error.message || 'Quotation was created, but the attachment could not be stored.')
       }
+    } else {
+      await refreshQuotations?.()
     }
 
     const generatedQuotation = result.data || payload
@@ -2803,7 +2859,7 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
         isOpen={Boolean(revisionsModalRow)}
         onClose={() => setRevisionsModalRow(null)}
         row={revisionsModalRow}
-        allQuotations={quotationRows}
+        allQuotations={allQuotationRowsForRevisions}
         onSelectRevision={(revRow) => {
           setRevisionsModalRow(null)
           setViewRow(revRow)
@@ -3605,7 +3661,7 @@ const Quotations = ({ autoOpen = false, preselectedDeal = null, onClose = null }
           <input
             ref={lineItemsUploadRef}
             type="file"
-            accept=".pdf,.xls,.xlsx"
+            accept=".xlsx,.xls,.csv,.pdf"
             className="quotation-builder-hidden-input"
             onChange={handleUploadLineItems}
           />

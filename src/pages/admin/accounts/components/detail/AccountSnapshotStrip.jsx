@@ -164,7 +164,6 @@ export default function AccountSnapshotStrip({
         { value: 'commercial_offer', label: 'Commercial Offer' },
         { value: 'quotation_sent', label: 'Quotation Sent' },
         { value: 'quote_revision', label: 'Quote Revision' },
-        { value: 'order_received', label: 'Order Received' },
         { value: 'not_quoted', label: 'Not Quoted' },
         { value: 'convert_to_po', label: 'Convert To PO' },
         { value: 'rejected', label: 'Rejected' },

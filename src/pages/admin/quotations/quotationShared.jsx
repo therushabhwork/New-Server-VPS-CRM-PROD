@@ -46,7 +46,7 @@ export const ADMIN_QUOTATION_LAYOUT_STORAGE_KEY = 'crm-admin-quotation-manager-l
 export const ADMIN_QUOTATION_LAYOUT_VIEW_ENTITY_TYPE = 'quotation_layout_preferences'
 export const ADMIN_QUOTATION_LAYOUT_VIEW_NAME = 'Admin Quotation Manager Layout'
 export const MAX_UPLOAD_QUOTATION_FILE_SIZE = 5 * 1024 * 1024
-export const ALLOWED_UPLOAD_QUOTATION_EXTENSIONS = ['pdf', 'xls', 'xlsx']
+export const ALLOWED_UPLOAD_QUOTATION_EXTENSIONS = ['pdf', 'xls', 'xlsx', 'csv']
 
 export const INITIAL_FILTERS = {  oldQuotationNumber: '',  num: '',
   owner: '',
@@ -396,7 +396,8 @@ const openQuotationAttachment = async (attachment) => {
   const response = await apiClient.get(`/quotations/${encodeURIComponent(attachment.quotationId)}/revisions/${encodeURIComponent(revisionCode)}/attachment/view`, {
     responseType: 'blob',
   })
-  const contentType = response.headers?.['content-type'] || attachment.fileType || 'application/octet-stream'
+  const rawBlob = response instanceof Blob ? response : (response?.data instanceof Blob ? response.data : null)
+  const contentType = rawBlob?.type || response?.headers?.['content-type'] || attachment.fileType || 'application/octet-stream'
   const fileName = attachment.fileName || attachment.originalName || attachment.name || `Quotation_Attachment_${attachment.quotationId}`
 
   const isExcel = (
@@ -406,7 +407,7 @@ const openQuotationAttachment = async (attachment) => {
     || contentType.includes('csv')
   )
 
-  const blob = new Blob([response.data], { type: contentType })
+  const blob = rawBlob || new Blob([response?.data ?? response ?? ''], { type: contentType })
   const blobUrl = window.URL.createObjectURL(blob)
 
   if (isExcel) {
@@ -2021,9 +2022,10 @@ export function UnifiedQuotationDropdownButton({
   const updateMenuPosition = () => {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect()
+      const zoomFactor = Number.parseFloat(window.getComputedStyle(document.documentElement).zoom || '1') || 1
       setMenuPosition({
-        fixedTop: rect.bottom + 4,
-        fixedLeft: rect.left,
+        fixedTop: (rect.bottom + 4) / zoomFactor,
+        fixedLeft: rect.left / zoomFactor,
       })
     }
   }
@@ -2584,22 +2586,28 @@ export function RevisionsListModal({
 }) {
   if (!isOpen || !row) return null
 
-  const targetAccountNo = row.raw?.customerId || row.raw?.selectedAccountId || row.raw?.accountNumber || row.accountNumber
-  const targetDealNo = row.raw?.dealId || row.dealNumber
-  const targetQuoteNo = row.num || row.quoteNumber || row.quotationNumber || row.raw?.quotationNumber || ''
+  const targetQuoteNo = row.raw?.quotationNumber || row.raw?.quoteNumber || row.raw?.data?.quotationNumber || row.raw?.data?.quoteNumber || row.num || row.quoteNumber || row.quotationNumber || ''
+  const targetRecordId = String(row.raw?.parentQuotationId || row.raw?.id || row.raw?._id || row.id || '').trim()
+  const targetDealNo = String(row.raw?.dealId || row.raw?.sourceDealId || row.raw?.data?.dealId || row.dealId || row.dealNumber || '').trim()
+  const targetContext = String(row.quotationContext || row.raw?.quotationContext || row.raw?.data?.quotationContext || (targetDealNo ? 'deal' : 'account')).trim().toLowerCase()
 
   const siblingRevisions = allQuotations.filter((q) => {
-    const qNum = q.num || q.quoteNumber || q.quotationNumber || q.raw?.quoteNumber || q.raw?.quotationNumber || ''
-    const qAccount = q.raw?.customerId || q.raw?.selectedAccountId || q.raw?.accountNumber || q.accountNumber
-    const qDeal = q.raw?.dealId || q.dealNumber || q.raw?.sourceDealId
+    const qNum = q.raw?.quotationNumber || q.raw?.quoteNumber || q.raw?.data?.quotationNumber || q.raw?.data?.quoteNumber || q.num || q.quoteNumber || q.quotationNumber || ''
+    const qId = String(q.raw?.id || q.raw?._id || q.id || '').trim()
+    const qParentId = String(q.raw?.parentQuotationId || '').trim()
+    const qDeal = String(q.raw?.dealId || q.raw?.sourceDealId || q.raw?.data?.dealId || q.dealId || q.dealNumber || '').trim()
+    const qContext = String(q.quotationContext || q.raw?.quotationContext || q.raw?.data?.quotationContext || (qDeal ? 'deal' : 'account')).trim().toLowerCase()
+
+    if (targetContext === 'deal' && qContext !== 'deal') return false
+    if (targetContext === 'account' && qContext === 'deal') return false
 
     const targetBase = targetQuoteNo.replace(/-R\d+$/i, '').trim().toLowerCase()
     const qBase = qNum.replace(/-R\d+$/i, '').trim().toLowerCase()
 
+    if (targetBase && qBase && targetBase !== qBase) return false
     if (targetBase && qBase && targetBase === qBase) return true
-    if (targetDealNo && qDeal && String(targetDealNo) === String(qDeal)) {
-      if (!targetBase || !qBase || targetBase === qBase) return true
-    }
+    if (targetRecordId && (qId === targetRecordId || qParentId === targetRecordId)) return true
+    if (targetContext === 'deal' && targetDealNo && qDeal && qDeal === targetDealNo) return true
     return false
   }).sort((a, b) => {
     const revA = a.raw?.revisionNo ?? a.revisionNo ?? (a.raw?.revisionCode === 'Normal' ? 1 : 1)
@@ -2609,8 +2617,7 @@ export function RevisionsListModal({
 
   const recordsToProcess = siblingRevisions.length > 0 ? siblingRevisions : [row]
 
-  // Extract base quotation number e.g. "SSIPL/2026/1013" from "SSIPL/2026/1013-R1" or "SSIPL/2026/1013"
-  const rawBaseQuoteNo = (targetQuoteNo || row.num || row.quotationNumber || 'SSIPL/2026/1013').replace(/-R\d+$/i, '')
+  const rawBaseQuoteNo = (targetQuoteNo || row.num || row.quotationNumber || '').replace(/-R\d+$/i, '')
   const companyName = row.company || row.raw?.companyName || row.raw?.customerName || row.raw?.clientName || 'Account'
   const activeRevCode = row.raw?.revisionCode || row.revisionCode || row.raw?.data?.revisionCode || 'R1'
   const displayTitleQuoteNo = (targetQuoteNo && targetQuoteNo.includes('-R'))
@@ -2639,7 +2646,8 @@ export function RevisionsListModal({
     const qAttachment = readQuotationAttachmentFields(qRaw) || readQuotationAttachmentFields(qRawData)
     const withRevisionAttachment = (revCode, revItem = {}) => {
       const revAttachment = readQuotationAttachmentFields(revItem)
-      const attachment = revAttachment || qAttachment
+      const shouldFallbackToRecord = !qRevisions || qRevisions.length <= 1 || revCode === qRevisionCode
+      const attachment = revAttachment || (shouldFallbackToRecord ? qAttachment : null)
       return attachment
         ? {
           ...attachment,
@@ -2756,29 +2764,31 @@ export function RevisionsListModal({
   const primaryComp = primaryRecord.company || primaryRaw.companyName || primaryRaw.customerName || row.company || '-'
   const primaryDate = primaryRecord.date || primaryRaw.quotationDate || row.date || '-'
 
-  for (let i = 0; i <= maxFoundRevNo; i++) {
-    const revCode = `R${i}`
-    if (!revisionRowsMap.has(revCode)) {
-      const explicitAmt = getExplicitRevisionAmount(primaryRecord, revCode)
-      const rawAmt = hasExplicitRevisionValue(explicitAmt) ? Number(explicitAmt) : ''
-      const amtLabel = hasExplicitRevisionValue(rawAmt) ? formatCurrency(rawAmt, primaryRecord.currency || 'INR') : '-'
-      const revOwner = revCode === 'R0'
-        ? (primaryRaw.originalOwner || primaryRaw.createdByName || primaryRaw.selectedAccountOwner || primaryOwner)
-        : primaryOwner
-      revisionRowsMap.set(revCode, {
-        key: revCode,
-        revisionCode: revCode,
-        quotationNumber: `${rawBaseQuoteNo}-${revCode}`,
-        owner: revOwner,
-        date: primaryDate,
-        company: primaryComp,
-        amount: rawAmt,
-        amountLabel: amtLabel,
-        status: 'Open',
-        project: primaryProj,
-        attachment: null,
-        rawRecord: primaryRecord,
-      })
+  if (revisionRowsMap.size === 0) {
+    for (let i = 0; i <= maxFoundRevNo; i++) {
+      const revCode = `R${i}`
+      if (!revisionRowsMap.has(revCode)) {
+        const explicitAmt = getExplicitRevisionAmount(primaryRecord, revCode)
+        const rawAmt = hasExplicitRevisionValue(explicitAmt) ? Number(explicitAmt) : ''
+        const amtLabel = hasExplicitRevisionValue(rawAmt) ? formatCurrency(rawAmt, primaryRecord.currency || 'INR') : '-'
+        const revOwner = revCode === 'R0'
+          ? (primaryRaw.originalOwner || primaryRaw.createdByName || primaryRaw.selectedAccountOwner || primaryOwner)
+          : primaryOwner
+        revisionRowsMap.set(revCode, {
+          key: revCode,
+          revisionCode: revCode,
+          quotationNumber: `${rawBaseQuoteNo}-${revCode}`,
+          owner: revOwner,
+          date: primaryDate,
+          company: primaryComp,
+          amount: rawAmt,
+          amountLabel: amtLabel,
+          status: 'Open',
+          project: primaryProj,
+          attachment: null,
+          rawRecord: primaryRecord,
+        })
+      }
     }
   }
 
