@@ -29,6 +29,10 @@ const { connectDatabase } = require('../config/db');
 
 const isExecute = process.argv.includes('--execute') && !process.argv.includes('--dry-run');
 const isDryRun = !isExecute;
+const collectionArg = process.argv.find((arg) => arg.startsWith('--collection='));
+const requestedCollections = collectionArg
+  ? [...new Set(collectionArg.slice('--collection='.length).split(',').map((s) => s.trim()).filter(Boolean))]
+  : null;
 
 // Jagruti Parmar Profile Identifiers
 const JAGRUTI_PROFILE = {
@@ -89,11 +93,27 @@ const TARGET_COLLECTIONS = [
   { name: 'customers', label: 'Customers', module: 'Customers' },
 ];
 
+const validCollectionNames = TARGET_COLLECTIONS.map((c) => c.name);
+if (collectionArg && (!requestedCollections || requestedCollections.length === 0)) {
+  console.error(`[Error] Empty --collection value. Allowed: ${validCollectionNames.join(', ')}`);
+  process.exit(1);
+}
+if (requestedCollections) {
+  const invalidCollections = requestedCollections.filter((name) => !validCollectionNames.includes(name));
+  if (invalidCollections.length > 0) {
+    console.error(`[Error] Invalid --collection value(s): ${invalidCollections.join(', ')}. Allowed: ${validCollectionNames.join(', ')}`);
+    process.exit(1);
+  }
+}
+const activeCollections = requestedCollections
+  ? TARGET_COLLECTIONS.filter((c) => requestedCollections.includes(c.name))
+  : TARGET_COLLECTIONS;
+
 async function runCleanup() {
   console.log('================================================================');
   console.log(' SWATI SWITCHGEARS CRM - TARGETED DATA CLEANUP UTILITY');
   console.log(` TARGET OWNER  : ${JAGRUTI_PROFILE.canonicalName}`);
-  console.log(' TARGET DATA   : Excel-Imported Records ONLY (Accounts, Leads, Deals, Quotes, Customers)');
+  console.log(` TARGET DATA   : Excel-Imported Records ONLY (${activeCollections.map((c) => c.name).join(', ')})`);
   console.log(` CURRENT MODE  : ${isExecute ? '*** LIVE EXECUTION (WITH AUTO-BACKUP) ***' : '[DRY RUN] (SAFE SIMULATION - READ-ONLY)'}`);
   console.log(' NOTE          : User login account in `users` is 100% PROTECTED.');
   console.log(' NOTE          : Manually created CRM data is 100% PRESERVED.');
@@ -184,7 +204,7 @@ async function runCleanup() {
     let grandTotalImported = 0;
     let grandTotalManual = 0;
 
-    for (const colDef of TARGET_COLLECTIONS) {
+    for (const colDef of activeCollections) {
       const col = db.collection(colDef.name);
 
       // Total records owned by Jagruti Parmar
@@ -245,7 +265,7 @@ async function runCleanup() {
       console.log('>>> DRY RUN COMPLETED SUCCESSFULLY: ZERO RECORDS MODIFIED. <<<');
       console.log('To execute the deletion and permanently clean these imported records');
       console.log('(which automatically creates a full safety backup first), run:');
-      console.log('  node server/scripts/cleanJagrutiParmarImportedData.js --execute');
+      console.log(`  node server/scripts/cleanJagrutiParmarImportedData.js${collectionArg ? ` ${collectionArg}` : ''} --execute`);
       console.log('================================================================');
     } else {
       // Step A: Create Automated Safety Backup
@@ -267,7 +287,7 @@ async function runCleanup() {
       }
 
       // Step B: Execute Deletion of Imported Records ONLY
-      for (const colDef of TARGET_COLLECTIONS) {
+      for (const colDef of activeCollections) {
         const docs = recordsToClean[colDef.name];
         if (docs && docs.length > 0) {
           const col = db.collection(colDef.name);
