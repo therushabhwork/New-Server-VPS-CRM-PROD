@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { jsPDF } = require('jspdf');
 const autoTable = require('jspdf-autotable').default || require('jspdf-autotable').autoTable || require('jspdf-autotable');
-const { getUsersLookupMap, parseDateTimestamp } = require('./customReportEngine');
+const { getUsersLookupMap } = require('./customReportEngine');
 const { resolveDocumentField } = require('../utils/universalFieldResolver');
 
 let cachedLogoBase64 = null;
@@ -150,6 +150,12 @@ function resolveOwnerCode(doc, canonicalOwner, maps = {}) {
   return '-';
 }
 
+const ACTIVE_RECORD_QUERY = {
+  frontendDeleted: { $ne: true },
+  isDeleted: { $ne: true },
+  $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }],
+};
+
 /**
  * Fetch all available owners across users collection and existing records
  */
@@ -169,7 +175,7 @@ async function getAvailableOwners() {
   });
 
   // 2. From Leads (Accounts)
-  const leadOwners = await db.collection('leads').distinct('accountOwner');
+  const leadOwners = await db.collection('leads').distinct('accountOwner', ACTIVE_RECORD_QUERY);
   leadOwners.forEach((o) => {
     if (o && String(o).trim()) {
       const lower = String(o).trim().toLowerCase();
@@ -181,7 +187,7 @@ async function getAvailableOwners() {
   });
 
   // 3. From Deals
-  const dealOwners = await db.collection('deals').distinct('dealOwner');
+  const dealOwners = await db.collection('deals').distinct('dealOwner', ACTIVE_RECORD_QUERY);
   dealOwners.forEach((o) => {
     if (o && String(o).trim()) {
       const lower = String(o).trim().toLowerCase();
@@ -193,7 +199,7 @@ async function getAvailableOwners() {
   });
 
   // 4. From Quotations
-  const quoteOwners = await db.collection('quotations').distinct('quotationOwner');
+  const quoteOwners = await db.collection('quotations').distinct('quotationOwner', ACTIVE_RECORD_QUERY);
   quoteOwners.forEach((o) => {
     if (o && String(o).trim()) {
       const lower = String(o).trim().toLowerCase();
@@ -204,18 +210,7 @@ async function getAvailableOwners() {
     }
   });
 
-  // 5. From Customers
-  const custOwners = await db.collection('customers').distinct('owner');
-  custOwners.forEach((o) => {
-    if (o && String(o).trim()) {
-      const lower = String(o).trim().toLowerCase();
-      if (lower !== 'unassigned') {
-        const canonical = maps.nameToCanonical[lower] || maps.codeToName[lower] || maps.legacyIdToName[lower] || String(o).trim();
-        ownerSet.add(canonical);
-      }
-    }
-  });
-
+  // 5. From Customers — excluded from Data Export scope per configuration
   ownerSet.delete('Unassigned');
   return Array.from(ownerSet).sort((a, b) => a.localeCompare(b));
 }
@@ -328,65 +323,108 @@ function isDocumentInOwnerScope(doc, selectedOwners = [], maps = {}, entityType 
   return false;
 }
 
+function parseExportDateTimestamp(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    const t = value.getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+  if (typeof value === 'number') {
+    return Number.isNaN(value) ? null : value;
+  }
+  if (typeof value === 'object') {
+    if (value.$date) {
+      if (typeof value.$date === 'object' && value.$date.$numberLong) {
+        const ms = parseInt(value.$date.$numberLong, 10);
+        return Number.isNaN(ms) ? null : ms;
+      }
+      const t = new Date(value.$date).getTime();
+      return Number.isNaN(t) ? null : t;
+    }
+    if (value.$numberLong) {
+      const ms = parseInt(value.$numberLong, 10);
+      return Number.isNaN(ms) ? null : ms;
+    }
+  }
+  const str = String(value).trim();
+  if (!str) return null;
+
+  // 1. DD-MM-YYYY or DD/MM/YYYY
+  const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+  if (dmyMatch) {
+    const d = parseInt(dmyMatch[1], 10);
+    const m = parseInt(dmyMatch[2], 10) - 1;
+    let y = parseInt(dmyMatch[3], 10);
+    if (y < 100) y += 2000;
+    const dateObj = new Date(y, m, d, 0, 0, 0, 0);
+    return Number.isNaN(dateObj.getTime()) ? null : dateObj.getTime();
+  }
+
+  // 2. YYYY-MM-DD or YYYY/MM/DD
+  const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (isoMatch) {
+    const y = parseInt(isoMatch[1], 10);
+    const m = parseInt(isoMatch[2], 10) - 1;
+    const d = parseInt(isoMatch[3], 10);
+    const dateObj = new Date(y, m, d, 0, 0, 0, 0);
+    return Number.isNaN(dateObj.getTime()) ? null : dateObj.getTime();
+  }
+
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
+}
+
+function parseBoundaryTimestamp(dateStr, isEnd = false) {
+  if (!dateStr) return null;
+  const match = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10) - 1;
+    const day = parseInt(match[3], 10);
+    const dt = isEnd
+      ? new Date(year, month, day, 23, 59, 59, 999)
+      : new Date(year, month, day, 0, 0, 0, 0);
+    return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+  }
+  const ms = parseExportDateTimestamp(dateStr);
+  if (ms === null) return null;
+  return isEnd ? ms + 86399999 : ms;
+}
+
+function getPrimaryDocumentDate(doc, entityType = 'account') {
+  if (entityType === 'quotation') {
+    const revs = doc.data?.revisions || doc.revisions;
+    const activeCode = doc.revisionCode || doc.data?.revisionCode;
+    const activeRev = (Array.isArray(revs) && activeCode)
+      ? revs.find((r) => r.revisionCode === activeCode)
+      : null;
+    if (activeRev?.date) return activeRev.date;
+    return doc.data?.quotationDate || doc.data?.customerReference?.date || doc.quotationDate || doc.date || doc.createdAt || null;
+  }
+  if (entityType === 'deal') {
+    return doc.dealDate || doc.data?.dealDate || doc.date || doc.dateOfDeal || doc.createdAt || null;
+  }
+  // account
+  return doc.accountDate || doc.formData?.accountDate || doc.date || doc.createdAt || null;
+}
+
 function isDocumentInDateScope(doc, fromTime = null, toTime = null, entityType = 'account') {
   if (fromTime === null && toTime === null) return true;
 
-  let candidates = [];
-  if (entityType === 'quotation') {
-    const revDates = (Array.isArray(doc.data?.revisions) ? doc.data.revisions : (Array.isArray(doc.revisions) ? doc.revisions : [])).map((r) => r.date).filter(Boolean);
-    candidates = [
-      ...revDates,
-      doc.quotationDate,
-      doc.data?.quotationDate,
-      doc.data?.customerReference?.date,
-      doc.date,
-      doc.createdAt,
-      doc.updatedAt,
-      doc.lastUpdated,
-    ];
-  } else if (entityType === 'deal') {
-    candidates = [
-      doc.dealDate,
-      doc.data?.dealDate,
-      doc.date,
-      doc.dateOfDeal,
-      doc.createdAt,
-      doc.updatedAt,
-      doc.lastUpdated,
-    ];
-  } else if (entityType === 'customer') {
-    candidates = [
-      doc.createdAt,
-      doc.addedDate,
-      doc.date,
-      doc.updatedAt,
-      doc.lastUpdated,
-    ];
-  } else {
-    // account
-    candidates = [
-      doc.accountDate,
-      doc.formData?.accountDate,
-      doc.date,
-      doc.createdAt,
-      doc.updatedAt,
-      doc.formData?.updatedAt,
-    ];
-  }
-
-  return candidates.filter(Boolean).some((rawVal) => {
-    const ms = parseDateTimestamp(rawVal);
-    if (ms === null) return false;
-    if (fromTime !== null && ms < fromTime) return false;
-    if (toTime !== null && ms > toTime) return false;
-    return true;
-  });
+  const primaryDate = getPrimaryDocumentDate(doc, entityType);
+  if (!primaryDate) return false;
+  const ms = parseExportDateTimestamp(primaryDate);
+  if (ms === null) return false;
+  if (fromTime !== null && ms < fromTime) return false;
+  if (toTime !== null && ms > toTime) return false;
+  return true;
 }
 
 const ACCOUNTS_COLUMNS = [
   { key: 'Account Number', label: 'Account Number', align: 'center', minWidth: 16 },
   { key: 'Account Name', label: 'Account Name', align: 'left', minWidth: 26 },
   { key: 'Account Date', label: 'Account Date', align: 'center', minWidth: 14 },
+  { key: 'Account Status', label: 'Account Status', align: 'center', minWidth: 16 },
   { key: 'Account Category', label: 'Account Category', align: 'center', minWidth: 14 },
   { key: 'Account Owner', label: 'Account Owner', align: 'left', minWidth: 20 },
   { key: 'Contact Person', label: 'Contact Person', align: 'left', minWidth: 20 },
@@ -458,20 +496,119 @@ const SUMMARY_COLUMNS = [
   { key: 'Total Quotation Value (₹)', label: 'Total Quotation Value (₹)', align: 'right', minWidth: 20 },
 ];
 
+function normalizeAccountStatusLabel(rawStatus) {
+  const value = String(rawStatus || '').trim();
+  if (!value || value === '-') return '-';
+  const key = value.toLowerCase().replace(/[\s-]+/g, '_');
+  const stageMap = {
+    new: 'New',
+    pending: 'New',
+    not_quoted: 'Not Quoted',
+    quotation_sent: 'Quotation Sent',
+    quote_revision: 'Quote Revision',
+    quotation_revision: 'Quote Revision',
+    convert_to_po: 'PO Converted',
+    po_converted: 'PO Converted',
+    order_lost: 'Order Lost',
+    rejected: 'Order Lost',
+  };
+  return stageMap[key] || value;
+}
+
+function resolveAccountStatus(doc) {
+  const raw =
+    doc.actualAccountStatus ||
+    doc.formData?.actualAccountStatus ||
+    doc.accountStatus ||
+    doc.status ||
+    doc.formData?.accountStatus ||
+    doc.formData?.status ||
+    doc.stage ||
+    doc.formData?.stage ||
+    doc.dealStage ||
+    doc.accountState ||
+    doc.formData?.accountState ||
+    '-';
+  return normalizeAccountStatusLabel(raw);
+}
+
+function resolveDealValue(doc) {
+  const candidates = [
+    doc.data?.amount,
+    doc.data?.value,
+    doc.data?.dealValue,
+    doc.data?.deal_value,
+    doc.amount,
+    doc.value,
+    doc.dealValue,
+    doc.deal_value,
+  ];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '-') {
+      return parseNum(val);
+    }
+  }
+  return 0;
+}
+
+function resolveQuotationTotal(doc, activeRevision = null) {
+  const candidates = [
+    activeRevision?.grandTotal,
+    activeRevision?.totals?.grandTotal,
+    activeRevision?.summary?.grandTotal,
+    activeRevision?.total,
+    activeRevision?.amount,
+    doc.grandTotal,
+    doc.data?.grandTotal,
+    doc.totals?.grandTotal,
+    doc.data?.totals?.grandTotal,
+    doc.summary?.grandTotal,
+    doc.data?.summary?.grandTotal,
+    doc.total,
+    doc.data?.total,
+    doc.amount,
+    doc.data?.amount,
+  ];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '-') {
+      return parseNum(val);
+    }
+  }
+  const items = activeRevision?.lineItems || doc.lineItems || doc.data?.lineItems;
+  if (Array.isArray(items) && items.length > 0) {
+    return items.reduce((sum, item) => {
+      const qty = parseNum(item?.quantity ?? 1) || 0;
+      const rate = parseNum(item?.rate ?? item?.price ?? 0) || 0;
+      const tax = parseNum(item?.tax ?? 0) || 0;
+      const discount = parseNum(item?.discount ?? 0) || 0;
+      return sum + qty * rate + tax - discount;
+    }, 0);
+  }
+  return 0;
+}
+
 /**
  * Fetch and process records for export
  */
 async function getExportData({
   owners = 'all',
-  modules = ['accounts', 'deals', 'customers', 'quotations'],
+  modules = ['accounts', 'deals', 'quotations'],
   dateRange = {},
 }) {
   const db = mongoose.connection.db;
   const maps = await getOwnerMaps();
 
   const selectedOwners = Array.isArray(owners) ? owners : [owners];
-  const fromTime = dateRange.from ? parseDateTimestamp(dateRange.from) : null;
-  const toTime = dateRange.to ? (parseDateTimestamp(dateRange.to) ? parseDateTimestamp(dateRange.to) + 86399999 : null) : null;
+  let fromTime = dateRange.from ? parseBoundaryTimestamp(dateRange.from, false) : null;
+  let toTime = dateRange.to ? parseBoundaryTimestamp(dateRange.to, true) : null;
+  if (fromTime !== null && toTime !== null && fromTime > toTime) {
+    const tmp = fromTime;
+    fromTime = parseBoundaryTimestamp(dateRange.to, false);
+    toTime = parseBoundaryTimestamp(dateRange.from, true);
+    if (fromTime === null || toTime === null) {
+      fromTime = toTime = tmp;
+    }
+  }
 
   const result = {
     accounts: [],
@@ -498,9 +635,20 @@ async function getExportData({
     return ownerAgg[key];
   };
 
-  // 1. ACCOUNTS (leads collection - exact 19 requested columns, Account Number displays Owner Code)
+  const [rawAccounts, rawDeals, rawQuotations] = await Promise.all([
+    modules.includes('accounts')
+      ? db.collection('leads').find(ACTIVE_RECORD_QUERY).sort({ createdAt: -1 }).toArray()
+      : Promise.resolve([]),
+    modules.includes('deals')
+      ? db.collection('deals').find(ACTIVE_RECORD_QUERY).sort({ createdAt: -1 }).toArray()
+      : Promise.resolve([]),
+    modules.includes('quotations')
+      ? db.collection('quotations').find(ACTIVE_RECORD_QUERY).sort({ createdAt: -1 }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  // 1. ACCOUNTS (leads collection - exact requested columns, Account Number displays Owner Code)
   if (modules.includes('accounts')) {
-    const rawAccounts = await db.collection('leads').find({}).sort({ createdAt: -1 }).toArray();
     rawAccounts.forEach((doc) => {
       if (!isDocumentInOwnerScope(doc, selectedOwners, maps, 'account')) return;
       if (!isDocumentInDateScope(doc, fromTime, toTime, 'account')) return;
@@ -516,6 +664,7 @@ async function getExportData({
         'Account Number': displayedAccNo,
         'Account Name': doc.accountName || doc.formData?.accountName || doc.name || doc.formData?.name || doc.customerName || '-',
         'Account Date': formatDate(doc.accountDate || doc.formData?.accountDate || doc.createdAt),
+        'Account Status': resolveAccountStatus(doc),
         'Account Category': docCat,
         'Account Owner': owner,
         'Contact Person': doc.contactPerson || doc.formData?.contactPerson || '-',
@@ -541,13 +690,12 @@ async function getExportData({
 
   // 2. DEALS (deals collection - exact 12 requested columns)
   if (modules.includes('deals')) {
-    const rawDeals = await db.collection('deals').find({}).sort({ createdAt: -1 }).toArray();
     rawDeals.forEach((doc) => {
       if (!isDocumentInOwnerScope(doc, selectedOwners, maps, 'deal')) return;
       if (!isDocumentInDateScope(doc, fromTime, toTime, 'deal')) return;
 
       const owner = resolveOwnerName(doc, 'deal', maps);
-      const dVal = parseNum(doc.dealValue || doc.value || doc.amount || doc.data?.dealValue || doc.data?.value);
+      const dVal = resolveDealValue(doc);
 
       const dealName =
         doc.dealName ||
@@ -612,7 +760,7 @@ async function getExportData({
 
   // 3. CUSTOMERS (customers collection - exact 10 requested columns)
   if (modules.includes('customers')) {
-    const rawCustomers = await db.collection('customers').find({}).sort({ createdAt: -1 }).toArray();
+    const rawCustomers = await db.collection('customers').find(ACTIVE_RECORD_QUERY).sort({ createdAt: -1 }).toArray();
     rawCustomers.forEach((doc) => {
       if (!isDocumentInOwnerScope(doc, selectedOwners, maps, 'customer')) return;
       if (!isDocumentInDateScope(doc, fromTime, toTime, 'customer')) return;
@@ -641,7 +789,6 @@ async function getExportData({
 
   // 4. QUOTATIONS (quotations collection - exact 10 requested columns)
   if (modules.includes('quotations')) {
-    const rawQuotations = await db.collection('quotations').find({}).sort({ createdAt: -1 }).toArray();
     rawQuotations.forEach((doc) => {
       if (!isDocumentInOwnerScope(doc, selectedOwners, maps, 'quotation')) return;
       if (!isDocumentInDateScope(doc, fromTime, toTime, 'quotation')) return;
@@ -652,16 +799,15 @@ async function getExportData({
       // Active revision and exact date resolution
       const revs = doc.data?.revisions || doc.revisions;
       const activeCode = doc.revisionCode || doc.data?.revisionCode;
-      let resolvedDate = null;
-      if (Array.isArray(revs) && activeCode) {
-        const match = revs.find((r) => r.revisionCode === activeCode);
-        if (match && match.date) resolvedDate = match.date;
-      }
+      const activeRevision = (Array.isArray(revs) && activeCode)
+        ? (revs.find((r) => r.revisionCode === activeCode) || null)
+        : null;
+      let resolvedDate = activeRevision?.date || null;
       if (!resolvedDate) {
         resolvedDate = doc.data?.quotationDate || doc.data?.customerReference?.date || doc.quotationDate || doc.date || doc.createdAt;
       }
 
-      const qVal = parseNum(doc.grandTotal || doc.data?.grandTotal || doc.total || doc.data?.total || doc.amount);
+      const qVal = resolveQuotationTotal(doc, activeRevision);
 
       const rawQuoteCreatorId =
         doc.createdBy?.['$numberInt'] ||
@@ -827,12 +973,12 @@ function buildFormattedSheet({
 /**
  * Generate Excel Workbook Buffer with all sheets & standardized header banners
  */
-function generateWorkbookBuffer(exportData, selectedModules = ['accounts', 'deals', 'customers', 'quotations'], metadata = {}) {
+function generateWorkbookBuffer(exportData, selectedModules = ['accounts', 'deals', 'quotations'], metadata = {}) {
   if (!Array.isArray(selectedModules)) {
     if (selectedModules && typeof selectedModules === 'object') {
       metadata = selectedModules;
     }
-    selectedModules = ['accounts', 'deals', 'customers', 'quotations'];
+    selectedModules = ['accounts', 'deals', 'quotations'];
   }
   const wb = XLSX.utils.book_new();
 
@@ -840,14 +986,13 @@ function generateWorkbookBuffer(exportData, selectedModules = ['accounts', 'deal
     ? (Array.isArray(metadata.owners) ? metadata.owners.join(', ') : String(metadata.owners))
     : 'All Owners (Consolidated Across Entire CRM)';
   const dateRangeStr = metadata.dateRange?.from
-    ? `${metadata.dateRange.from} to ${metadata.dateRange.to || 'Present'}`
+    ? `${metadata.dateRange?.label ? `${metadata.dateRange.label}: ` : ''}${metadata.dateRange.from} to ${metadata.dateRange.to || 'Present'}`
     : 'All Time';
   const filterMeta = `Date Range: ${dateRangeStr}`;
 
   const moduleDefinitions = [
     { key: 'accounts', name: 'Accounts', columns: ACCOUNTS_COLUMNS },
     { key: 'deals', name: 'Deals', columns: DEALS_COLUMNS },
-    { key: 'customers', name: 'Customers', columns: CUSTOMERS_COLUMNS },
     { key: 'quotations', name: 'Quotations', columns: QUOTATIONS_COLUMNS },
   ];
 
@@ -865,19 +1010,6 @@ function generateWorkbookBuffer(exportData, selectedModules = ['accounts', 'deal
     }
   });
 
-  // Always append Owner Summary if any data exists
-  if (Array.isArray(exportData.ownerSummary) && exportData.ownerSummary.length > 0) {
-    const wsSummary = buildFormattedSheet({
-      moduleTitle: 'Owner Summary Breakdown',
-      ownerScopeLabel: ownerLabel,
-      recordCountLabel: `Total Active Owners: ${exportData.ownerSummary.filter((r) => r['Owner Name'] !== 'GRAND TOTAL').length}`,
-      filterMetadataLabel: filterMeta,
-      columnsConfig: SUMMARY_COLUMNS,
-      rowsData: exportData.ownerSummary,
-    });
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Owner Summary');
-  }
-
   // If entirely empty, provide at least one sheet
   if (wb.SheetNames.length === 0) {
     const wsEmpty = XLSX.utils.json_to_sheet([{ Message: 'No matching records found for the selected filters.' }]);
@@ -890,12 +1022,12 @@ function generateWorkbookBuffer(exportData, selectedModules = ['accounts', 'deal
 /**
  * Generate PDF Document Buffer with Swati Switchgears branding, executive metadata & auto-paginated tables
  */
-function generatePdfBuffer(exportData, selectedModules = ['accounts', 'deals', 'customers', 'quotations'], metadata = {}) {
+function generatePdfBuffer(exportData, selectedModules = ['accounts', 'deals', 'quotations'], metadata = {}) {
   if (!Array.isArray(selectedModules)) {
     if (selectedModules && typeof selectedModules === 'object') {
       metadata = selectedModules;
     }
-    selectedModules = ['accounts', 'deals', 'customers', 'quotations'];
+    selectedModules = ['accounts', 'deals', 'quotations'];
   }
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -903,7 +1035,7 @@ function generatePdfBuffer(exportData, selectedModules = ['accounts', 'deals', '
     ? (Array.isArray(metadata.owners) ? metadata.owners.join(', ') : String(metadata.owners))
     : 'All Owners (Consolidated Across Entire CRM)';
   const dateRangeStr = metadata.dateRange?.from
-    ? `${metadata.dateRange.from} to ${metadata.dateRange.to || 'Present'}`
+    ? `${metadata.dateRange?.label ? `${metadata.dateRange.label}: ` : ''}${metadata.dateRange.from} to ${metadata.dateRange.to || 'Present'}`
     : 'All Time';
 
   const logoBase64 = getSwatiLogoBase64();
@@ -951,7 +1083,6 @@ function generatePdfBuffer(exportData, selectedModules = ['accounts', 'deals', '
   const moduleDefinitions = [
     { key: 'accounts', name: 'Accounts', columns: ACCOUNTS_COLUMNS },
     { key: 'deals', name: 'Deals', columns: DEALS_COLUMNS },
-    { key: 'customers', name: 'Customers', columns: CUSTOMERS_COLUMNS },
     { key: 'quotations', name: 'Quotations', columns: QUOTATIONS_COLUMNS },
   ];
 
@@ -1003,54 +1134,6 @@ function generatePdfBuffer(exportData, selectedModules = ['accounts', 'deals', '
       });
     }
   });
-
-  // Owner Summary in PDF
-  if (Array.isArray(exportData.ownerSummary) && exportData.ownerSummary.length > 0) {
-    addHeader('Owner Summary Breakdown', exportData.ownerSummary.length);
-
-    const head = [SUMMARY_COLUMNS.map((c) => c.label)];
-    const body = exportData.ownerSummary.map((row) =>
-      SUMMARY_COLUMNS.map((c) => String(row[c.key] !== undefined && row[c.key] !== null ? row[c.key] : '-'))
-    );
-
-    const columnStyles = {};
-    SUMMARY_COLUMNS.forEach((c, idx) => {
-      columnStyles[idx] = { halign: c.align || 'left', valign: 'middle' };
-    });
-
-    autoTable(doc, {
-      head,
-      body,
-      startY: 84,
-      theme: 'grid',
-      tableWidth: pageWidth - 30,
-      margin: { left: 15, right: 15, bottom: 25 },
-      styles: {
-        fontSize: 7.8,
-        cellPadding: 3,
-        lineColor: [203, 213, 225],
-        lineWidth: 0.4,
-        valign: 'middle',
-      },
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        valign: 'middle',
-        halign: 'center',
-        lineColor: [51, 65, 85],
-        lineWidth: 0.4,
-      },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles,
-      didParseCell: (data) => {
-        if (data.row.raw && data.row.raw[0] === 'GRAND TOTAL') {
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fillColor = [226, 232, 240];
-        }
-      },
-    });
-  }
 
   // Footer page numbering
   const pageCount = doc.internal.getNumberOfPages();

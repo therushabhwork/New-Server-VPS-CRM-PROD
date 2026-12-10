@@ -2,27 +2,17 @@ const { AppError } = require('../utils/appError');
 
 const isAuthorizedForDataExport = (user) => {
   if (!user) return false;
-  const candidates = [
-    user.name,
-    user.username,
-    user.email,
-  ].map((v) => String(v || '').trim().toLowerCase());
-
-  return candidates.some((val) =>
-    val === 'keval v shah' ||
-    val === 'keval v. shah' ||
-    val === 'kevalvshah' ||
-    val.startsWith('keval@') ||
-    val === 'samir sheth' ||
-    val === 'samir-sheth' ||
-    val.startsWith('samirsheth@') ||
-    val === 'parth crm support' ||
-    val === 'parth-crm-support' ||
-    val.startsWith('parth@') ||
-    val === 'rushabh crm support' ||
-    val === 'rushabh-crm-support' ||
-    val.startsWith('rushabh@')
-  );
+  if (user.canAccessDataExport === false || user.dataExportAccess === false) return false;
+  if (user.canAccessDataExport === true || user.dataExportAccess === true) return true;
+  const role = String(user.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'super_admin') return true;
+  if (Array.isArray(user.permissions)) {
+    return user.permissions.includes('data_export');
+  }
+  if (user.permissions && typeof user.permissions === 'object') {
+    return Boolean(user.permissions.data_export);
+  }
+  return false;
 };
 
 const requireDataExportAuth = (req, _res, next) => {

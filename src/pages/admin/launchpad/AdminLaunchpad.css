@@ -317,7 +317,7 @@ html body #root .lp-page .hdr-back-btn:hover {
 
 .lp-unified-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
 }
@@ -342,7 +342,7 @@ html body #root .lp-page .hdr-back-btn:hover {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 170px;
+  min-height: 184px;
   background: #ffffff;
   border: 1.5px solid rgba(198, 0, 22, 0.2);
   border-radius: 18px;
@@ -420,6 +420,8 @@ html body #root .lp-page .hdr-back-btn:hover {
   text-align: center;
   letter-spacing: -0.01em;
   word-break: break-word;
+  white-space: normal;
+  overflow: visible;
   transition: color 0.2s ease;
 }
 
@@ -440,15 +442,17 @@ html body #root .lp-page .hdr-back-btn:hover {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  height: 34px;
+  min-height: 36px;
+  height: auto;
   margin: 0.4rem 0.85rem 0.85rem;
-  padding: 0 0.85rem;
+  padding: 0.4rem 0.9rem;
   border: 1.5px solid #c60016;
   border-radius: 9999px;
   background: #ffffff;
   color: #c60016;
   font-size: 0.75rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.18s ease;
 }
@@ -480,12 +484,6 @@ html body #root .lp-page .hdr-back-btn:hover {
 /* ==========================================================================
    RESPONSIVE DESIGN BREAKPOINTS
    ========================================================================== */
-
-@media (max-width: 1280px) {
-  .lp-unified-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 
 @media (max-width: 960px) {
   .lp-modules-header {

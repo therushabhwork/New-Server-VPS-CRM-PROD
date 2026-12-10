@@ -23,6 +23,7 @@ import {
 } from 'react-icons/fa'
 import { FiChevronDown, FiChevronRight, FiChevronUp } from 'react-icons/fi'
 import { useAuth } from '../../context/AuthContext'
+import { isAuthorizedForDataExport } from '../../pages/admin/data-export/DataExportPage'
 import { useData } from '../../context/DataContext'
 import { customerService } from '../../services/customerService'
 
@@ -243,21 +244,7 @@ const Sidebar = ({ isAdmin = false }) => {
     || value.startsWith('keval.v.shah@')
     || value.startsWith('kevalvshah@')
   ))
-  const canAccessDataExport = normalizedIdentity.some((value) => (
-    value === 'keval v shah'
-    || value === 'keval v. shah'
-    || value === 'kevalvshah'
-    || value.startsWith('keval@')
-    || value === 'samir sheth'
-    || value === 'samir-sheth'
-    || value.startsWith('samirsheth@')
-    || value === 'parth crm support'
-    || value === 'parth-crm-support'
-    || value.startsWith('parth@')
-    || value === 'rushabh crm support'
-    || value === 'rushabh-crm-support'
-    || value.startsWith('rushabh@')
-  ))
+  const canAccessDataExport = isAuthorizedForDataExport(user)
 
   const accountMenuItems = useMemo(() => ([
     { label: 'Add Account', to: '/admin/accounts/new' },

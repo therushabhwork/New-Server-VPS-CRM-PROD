@@ -46,13 +46,6 @@ const getMonitoringCardLogos = (user) => {
   return { showSwati: true, showLumos: false }
 }
 
-const isKevalVShah = (user = {}) => {
-  const v = String(user?.name || user?.email || '').trim().toLowerCase()
-  return v === 'keval v shah'
-    || v.includes('keval v shah')
-    || v === 'keval@swatiswitchgears.com'
-}
-
 const cardMotion = {
   hidden: { opacity: 0, y: 16 },
   visible: (index = 0) => ({
@@ -69,7 +62,6 @@ const cardMotion = {
 const AdminLaunchpad = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const isKeval = isKevalVShah(user)
   const { showSwati, showLumos } = getMonitoringCardLogos(user)
   const [defaultRoute, setDefaultRoute] = useState(() => getAdminDefaultModuleRoute(user))
   const [dealCustomViews, setDealCustomViews] = useState(() => getAdminDealCustomViews())
@@ -157,7 +149,7 @@ const AdminLaunchpad = () => {
                         title={`Open ${module.title}`}
                       >
                         <span className="lp-card-icon"><Icon /></span>
-                        <span className={`lp-card-title${isKeval ? ' lp-card-title--full' : ''}`}>{module.title}</span>
+                        <span className="lp-card-title lp-card-title--full">{module.title}</span>
                       </button>
 
                       <button

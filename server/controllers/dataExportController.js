@@ -12,12 +12,20 @@ const getOwners = async (req, res, next) => {
   }
 };
 
+const ALLOWED_EXPORT_MODULES = ['accounts', 'deals', 'quotations'];
+const sanitizeModules = (modules) => {
+  if (!Array.isArray(modules)) return [...ALLOWED_EXPORT_MODULES];
+  const filtered = modules.filter((m) => ALLOWED_EXPORT_MODULES.includes(m));
+  return filtered.length > 0 ? filtered : [...ALLOWED_EXPORT_MODULES];
+};
+
 const getPreview = async (req, res, next) => {
   try {
     const { owners, modules, dateRange } = req.body;
+    const safeModules = sanitizeModules(modules);
     const exportData = await dataExportService.getExportData({
       owners: owners || 'all',
-      modules: modules || ['accounts', 'deals', 'customers', 'quotations'],
+      modules: safeModules,
       dateRange: dateRange || {},
     });
 
@@ -35,7 +43,6 @@ const getPreview = async (req, res, next) => {
 
     const accCount = (exportData?.accounts || []).length;
     const dealCount = (exportData?.deals || []).length;
-    const custCount = (exportData?.customers || []).length;
     const quotCount = (exportData?.quotations || []).length;
 
     res.json({
@@ -43,15 +50,13 @@ const getPreview = async (req, res, next) => {
       counts: {
         accounts: accCount,
         deals: dealCount,
-        customers: custCount,
         quotations: quotCount,
-        total: accCount + dealCount + custCount + quotCount,
+        total: accCount + dealCount + quotCount,
       },
       values: {
         dealValue: totalDealValue,
         quotationValue: totalQuoteValue,
       },
-      ownerSummary: exportData?.ownerSummary || [],
     });
   } catch (err) {
     next(err);
@@ -62,14 +67,15 @@ const downloadExport = async (req, res, next) => {
   try {
     const {
       owners = 'all',
-      modules = ['accounts', 'deals', 'customers', 'quotations'],
+      modules = ALLOWED_EXPORT_MODULES,
       dateRange = {},
       format = 'xlsx',
     } = req.body;
+    const safeModules = sanitizeModules(modules);
 
     const exportData = await dataExportService.getExportData({
       owners,
-      modules,
+      modules: safeModules,
       dateRange,
     });
 
@@ -77,7 +83,7 @@ const downloadExport = async (req, res, next) => {
     const ownerLabel = (Array.isArray(owners) ? (owners.length === 1 ? owners[0] : 'Selected_Owners') : (owners === 'all' ? 'All_Owners' : String(owners))).replace(/[^a-zA-Z0-9_-]/g, '_');
 
     if (String(format).toLowerCase() === 'pdf') {
-      const pdfBuffer = dataExportService.generatePdfBuffer(exportData, modules, {
+      const pdfBuffer = dataExportService.generatePdfBuffer(exportData, safeModules, {
         owners,
         dateRange,
       });
@@ -89,19 +95,8 @@ const downloadExport = async (req, res, next) => {
       return res.end(pdfBuffer);
     }
 
-    if (String(format).toLowerCase() === 'csv') {
-      // Pick active module or first module
-      const targetModule = modules[0] || 'accounts';
-      const csvData = dataExportService.generateCsv(exportData, targetModule);
-      const filename = `CRM_${ownerLabel}_${targetModule}_${timestamp}.csv`;
-
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      return res.send(csvData);
-    }
-
     // Default: Multi-sheet XLSX Workbook with header banner and exact columns
-    const buffer = dataExportService.generateWorkbookBuffer(exportData, modules, {
+    const buffer = dataExportService.generateWorkbookBuffer(exportData, safeModules, {
       owners,
       dateRange,
     });

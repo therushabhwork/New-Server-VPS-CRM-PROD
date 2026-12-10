@@ -22,33 +22,22 @@ import './DataExportPage.css'
 
 export const isAuthorizedForDataExport = (user) => {
   if (!user) return false
-  const candidates = [
-    user.name,
-    user.username,
-    user.email,
-  ].map((v) => String(v || '').trim().toLowerCase())
-
-  return candidates.some((val) =>
-    val === 'keval v shah' ||
-    val === 'keval v. shah' ||
-    val === 'kevalvshah' ||
-    val.startsWith('keval@') ||
-    val === 'samir sheth' ||
-    val === 'samir-sheth' ||
-    val.startsWith('samirsheth@') ||
-    val === 'parth crm support' ||
-    val === 'parth-crm-support' ||
-    val.startsWith('parth@') ||
-    val === 'rushabh crm support' ||
-    val === 'rushabh-crm-support' ||
-    val.startsWith('rushabh@')
-  )
+  if (user.canAccessDataExport === false || user.dataExportAccess === false) return false
+  if (user.canAccessDataExport === true || user.dataExportAccess === true) return true
+  const role = String(user.role || '').trim().toLowerCase()
+  if (role === 'admin' || role === 'super_admin') return true
+  if (Array.isArray(user.permissions)) {
+    return user.permissions.includes('data_export')
+  }
+  if (user.permissions && typeof user.permissions === 'object') {
+    return Boolean(user.permissions.data_export)
+  }
+  return false
 }
 
 const MODULES_DEF = [
   { key: 'accounts', label: 'Accounts', icon: FaBuilding },
   { key: 'deals', label: 'Deals', icon: FaHandshake },
-  { key: 'customers', label: 'Customers', icon: FaUserTie },
   { key: 'quotations', label: 'Quotations', icon: FaFileInvoiceDollar },
 ]
 
@@ -61,24 +50,17 @@ export default function DataExportPage() {
 
   // Filters State
   const [selectedOwner, setSelectedOwner] = useState('all')
-  const [selectedModules, setSelectedModules] = useState(['accounts', 'deals', 'customers', 'quotations'])
-  const [datePreset, setDatePreset] = useState('all_time')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [selectedModules, setSelectedModules] = useState(['accounts', 'deals', 'quotations'])
+  const [datePreset, setDatePreset] = useState('this_month')
   const [exportFormat, setExportFormat] = useState('xlsx')
 
   // Preview & Export States
   const [preview, setPreview] = useState({
     accounts: 0,
     deals: 0,
-    customers: 0,
     quotations: 0,
     total: 0,
-    dealValue: 0,
-    quotationValue: 0,
   })
-  const [ownerSummary, setOwnerSummary] = useState([])
-  const [ownerSearch, setOwnerSearch] = useState('')
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
@@ -112,34 +94,29 @@ export default function DataExportPage() {
     }
   }, [canAccess])
 
-  // Helper to resolve preset dates
+  // Helper to resolve preset dates (Today, Month, Yearly)
   const resolveDateRange = useCallback(() => {
-    if (datePreset === 'all_time') return { from: null, to: null }
-    if (datePreset === 'custom') return { from: startDate || null, to: endDate || null }
-
     const now = new Date()
-    const fmt = (d) => d.toISOString().slice(0, 10)
+    const fmt = (d) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}`
+    }
 
     if (datePreset === 'today') {
       const todayStr = fmt(now)
-      return { from: todayStr, to: todayStr }
+      return { from: todayStr, to: todayStr, label: 'Today' }
     }
-    if (datePreset === 'last_7_days') {
-      const past = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      return { from: fmt(past), to: fmt(now) }
-    }
-    if (datePreset === 'this_month') {
-      const first = new Date(now.getFullYear(), now.getMonth(), 1)
-      return { from: fmt(first), to: fmt(now) }
-    }
-    if (datePreset === 'previous_month') {
-      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      const last = new Date(now.getFullYear(), now.getMonth(), 0)
-      return { from: fmt(first), to: fmt(last) }
+    if (datePreset === 'this_year') {
+      const first = new Date(now.getFullYear(), 0, 1)
+      return { from: fmt(first), to: fmt(now), label: 'Yearly' }
     }
 
-    return { from: null, to: null }
-  }, [datePreset, startDate, endDate])
+    // Default: Month
+    const first = new Date(now.getFullYear(), now.getMonth(), 1)
+    return { from: fmt(first), to: fmt(now), label: 'Month' }
+  }, [datePreset])
 
   // 2. Fetch live preview counts
   const fetchPreview = useCallback((retryCount = 0) => {
@@ -160,17 +137,12 @@ export default function DataExportPage() {
         const data = res?.counts ? res : (res?.data || res)
         if (data && (data.counts || data.success)) {
           const counts = data.counts || {}
-          const values = data.values || {}
           setPreview({
             accounts: counts.accounts || 0,
             deals: counts.deals || 0,
-            customers: counts.customers || 0,
             quotations: counts.quotations || 0,
             total: counts.total || 0,
-            dealValue: values.dealValue || 0,
-            quotationValue: values.quotationValue || 0,
           })
-          setOwnerSummary(data.ownerSummary || [])
           setErrorMsg('')
         }
       })
@@ -182,7 +154,12 @@ export default function DataExportPage() {
           return
         }
         console.error('Failed to fetch export preview:', err)
-        setErrorMsg('Failed to calculate preview counts. Please verify backend connection.')
+        const detail = err?.response?.data?.message || err?.message
+        setErrorMsg(
+          detail
+            ? `Failed to calculate preview counts: ${detail}`
+            : 'Failed to calculate preview counts. Please verify backend connection.'
+        )
       })
       .finally(() => {
         setLoadingPreview(false)
@@ -240,9 +217,7 @@ export default function DataExportPage() {
       const blob = rawData instanceof Blob ? rawData : new Blob([rawData], {
         type: exportFormat === 'pdf'
           ? 'application/pdf'
-          : (exportFormat === 'csv'
-            ? 'text/csv'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -263,12 +238,9 @@ export default function DataExportPage() {
   // Handle Reset Filters
   const handleResetFilters = () => {
     setSelectedOwner('all')
-    setSelectedModules(['accounts', 'deals', 'customers', 'quotations'])
-    setDatePreset('all_time')
-    setStartDate('')
-    setEndDate('')
+    setSelectedModules(['accounts', 'deals', 'quotations'])
+    setDatePreset('this_month')
     setExportFormat('xlsx')
-    setOwnerSearch('')
   }
 
   // Unauthorized view guard
@@ -376,7 +348,7 @@ export default function DataExportPage() {
                 <button
                   type="button"
                   className="cde-text-btn"
-                  onClick={() => setSelectedModules(['accounts', 'deals', 'customers', 'quotations'])}
+                  onClick={() => setSelectedModules(['accounts', 'deals', 'quotations'])}
                 >
                   Select All
                 </button>
@@ -433,39 +405,11 @@ export default function DataExportPage() {
                   value={datePreset}
                   onChange={(e) => setDatePreset(e.target.value)}
                 >
-                  <option value="all_time">All Time (Export Full Historical Archive)</option>
                   <option value="today">Today</option>
-                  <option value="last_7_days">Last 7 Days</option>
-                  <option value="this_month">This Month</option>
-                  <option value="previous_month">Previous Month</option>
-                  <option value="custom">Custom Date Range</option>
+                  <option value="this_month">Month</option>
+                  <option value="this_year">Yearly</option>
                 </select>
               </div>
-
-              {datePreset === 'custom' && (
-                <div className="cde-dates-row cde-form-group">
-                  <div>
-                    <label className="cde-label" htmlFor="cde-start-date">From Date</label>
-                    <input
-                      id="cde-start-date"
-                      type="date"
-                      className="cde-input"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="cde-label" htmlFor="cde-end-date">To Date</label>
-                    <input
-                      id="cde-end-date"
-                      type="date"
-                      className="cde-input"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -493,7 +437,7 @@ export default function DataExportPage() {
               </div>
               <small style={{ display: 'block', marginTop: '8px', color: '#64748b', fontSize: '11px' }}>
                 {exportFormat === 'xlsx'
-                  ? 'Generates an industrial multi-tab workbook with top metadata header banners, auto-adjusted column widths, and separate sheets for Accounts, Deals, Customers, Quotations, and an Owner Summary sheet.'
+                  ? 'Generates an industrial multi-tab workbook with top metadata header banners, auto-adjusted column widths, and separate sheets for Accounts, Deals, and Quotations.'
                   : 'Generates a formatted landscape PDF document with corporate branding, owner metadata, and auto-paginated data tables.'}
               </small>
             </div>
@@ -543,12 +487,6 @@ export default function DataExportPage() {
                     <span className="cde-preview-val">{preview.deals.toLocaleString()}</span>
                   </div>
                 )}
-                {selectedModules.includes('customers') && (
-                  <div className="cde-preview-item">
-                    <span className="cde-preview-label"><FaUserTie style={{ color: '#d97706' }} /> Customers</span>
-                    <span className="cde-preview-val">{preview.customers.toLocaleString()}</span>
-                  </div>
-                )}
                 {selectedModules.includes('quotations') && (
                   <div className="cde-preview-item">
                     <span className="cde-preview-label"><FaFileInvoiceDollar style={{ color: '#7c3aed' }} /> Quotations</span>
@@ -562,20 +500,6 @@ export default function DataExportPage() {
                 </div>
               </div>
 
-              {preview.deals > 0 && (
-                <div style={{ marginTop: '12px', padding: '8px 10px', background: '#f8fafc', borderRadius: '6px', fontSize: '12px', color: '#475569', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total Deal Value:</span>
-                  <strong style={{ color: '#16a34a' }}>₹{preview.dealValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong>
-                </div>
-              )}
-
-              {preview.quotations > 0 && (
-                <div style={{ marginTop: '6px', padding: '8px 10px', background: '#f8fafc', borderRadius: '6px', fontSize: '12px', color: '#475569', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total Quotation Value:</span>
-                  <strong style={{ color: '#7c3aed' }}>₹{preview.quotationValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong>
-                </div>
-              )}
-
               {/* Workbook Structure Guide */}
               {exportFormat === 'xlsx' && (
                 <div className="cde-sheets-preview-box">
@@ -585,9 +509,7 @@ export default function DataExportPage() {
                   <div className="cde-sheets-tags">
                     {selectedModules.includes('accounts') && <span className="cde-sheet-tag">1. Accounts</span>}
                     {selectedModules.includes('deals') && <span className="cde-sheet-tag">2. Deals</span>}
-                    {selectedModules.includes('customers') && <span className="cde-sheet-tag">3. Customers</span>}
-                    {selectedModules.includes('quotations') && <span className="cde-sheet-tag">4. Quotations</span>}
-                    <span className="cde-sheet-tag summary">★ Owner Summary</span>
+                    {selectedModules.includes('quotations') && <span className="cde-sheet-tag">3. Quotations</span>}
                   </div>
                 </div>
               )}
@@ -615,117 +537,6 @@ export default function DataExportPage() {
           </div>
         </div>
       </div>
-
-      {/* Section 5: Owner Summary Breakdown Table (Exact Excel Parity) */}
-      {ownerSummary.length > 0 && (
-        <div className="cde-summary-section">
-          <div className="cde-summary-header">
-            <div className="cde-summary-title-group">
-              <h3 className="cde-card-title"><FaUsers /> Owner Records &amp; Pipeline Breakdown</h3>
-              <span className="cde-badge-count">{ownerSummary.filter(r => r['Owner Name'] !== 'GRAND TOTAL').length} Owners</span>
-            </div>
-            <div className="cde-summary-search-box">
-              <input
-                type="text"
-                placeholder="Search owner..."
-                className="cde-input"
-                style={{ padding: '5px 12px', fontSize: '12px', width: '220px' }}
-                value={ownerSearch}
-                onChange={(e) => setOwnerSearch(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {selectedOwner !== 'all' && (
-            <div className="cde-filtered-owner-banner">
-              <span>
-                🎯 Active Filter: Showing records strictly owned by <strong>{selectedOwner}</strong>.
-              </span>
-              <button
-                type="button"
-                className="cde-text-btn"
-                onClick={() => setSelectedOwner('all')}
-                style={{ color: '#1e40af', textDecoration: 'underline' }}
-              >
-                Reset to All Owners
-              </button>
-            </div>
-          )}
-
-          <div className="cde-table-wrapper">
-            <table className="cde-summary-table">
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left' }}>Owner Name (Click to filter)</th>
-                  <th style={{ textAlign: 'center' }}>Owner Code</th>
-                  <th style={{ textAlign: 'center' }}>Total Records</th>
-                  <th style={{ textAlign: 'center' }}>Accounts</th>
-                  <th style={{ textAlign: 'center' }}>Deals</th>
-                  <th style={{ textAlign: 'right' }}>Total Deal Value</th>
-                  <th style={{ textAlign: 'center' }}>Customers</th>
-                  <th style={{ textAlign: 'center' }}>Quotations</th>
-                  <th style={{ textAlign: 'right' }}>Total Quotation Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ownerSummary
-                  .filter((row) => {
-                    if (!ownerSearch.trim()) return true
-                    if (row['Owner Name'] === 'GRAND TOTAL') return true
-                    return (
-                      String(row['Owner Name'] || '').toLowerCase().includes(ownerSearch.toLowerCase()) ||
-                      String(row['Owner Code'] || '').toLowerCase().includes(ownerSearch.toLowerCase())
-                    )
-                  })
-                  .map((row, idx) => {
-                    const isGrandTotal = row['Owner Name'] === 'GRAND TOTAL'
-                    const isSelected = selectedOwner !== 'all' && row['Owner Name'] === selectedOwner
-                    return (
-                      <tr
-                        key={idx}
-                        className={`${isGrandTotal ? 'cde-grand-total-row' : 'clickable-row'} ${isSelected ? 'selected-owner-row' : ''}`}
-                        onClick={() => {
-                          if (!isGrandTotal) {
-                            setSelectedOwner(row['Owner Name'])
-                            window.scrollTo({ top: 0, behavior: 'smooth' })
-                          }
-                        }}
-                        title={!isGrandTotal ? `Click to filter export by ${row['Owner Name']}` : ''}
-                      >
-                        <td style={{ fontWeight: isGrandTotal ? 700 : 500 }}>
-                          {row['Owner Name']}
-                          {!isGrandTotal && isSelected && (
-                            <span style={{ marginLeft: '8px', fontSize: '10px', color: '#2563eb', fontWeight: 700 }}>
-                              ● Filtered
-                            </span>
-                          )}
-                        </td>
-                        <td style={{ textAlign: 'center', fontWeight: 600, color: '#475569' }}>
-                          {row['Owner Code'] || '-'}
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <span className={`cde-total-records-badge ${isGrandTotal ? 'grand' : ''}`}>
-                            {Number(row['Total Records'] || 0).toLocaleString()}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>{Number(row['Total Accounts'] || 0).toLocaleString()}</td>
-                        <td style={{ textAlign: 'center' }}>{Number(row['Total Deals'] || 0).toLocaleString()}</td>
-                        <td style={{ textAlign: 'right', color: '#16a34a', fontWeight: isGrandTotal ? 700 : 600 }}>
-                          ₹{row['Total Deal Value (₹)']}
-                        </td>
-                        <td style={{ textAlign: 'center' }}>{Number(row['Total Customers'] || 0).toLocaleString()}</td>
-                        <td style={{ textAlign: 'center' }}>{Number(row['Total Quotations'] || 0).toLocaleString()}</td>
-                        <td style={{ textAlign: 'right', color: '#7c3aed', fontWeight: isGrandTotal ? 700 : 600 }}>
-                          ₹{row['Total Quotation Value (₹)']}
-                        </td>
-                      </tr>
-                    )
-                  })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
