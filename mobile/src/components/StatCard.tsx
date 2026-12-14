@@ -12,7 +12,7 @@ interface PastelTheme {
 
 const PASTEL_THEMES: Record<string, PastelTheme> = {
   'Accounts': colors.pastel.accounts,
-  'My Group Accounts': colors.pastel.groupAccounts,
+  'My Search Accounts': colors.pastel.groupAccounts,
   'Deals': colors.pastel.deals,
   'Customers': colors.pastel.customers,
   'Support Requests': colors.pastel.supportRequests,

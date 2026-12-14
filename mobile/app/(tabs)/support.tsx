@@ -88,7 +88,11 @@ export default function SupportRequestsScreen() {
   useEffect(() => {
     if (from === 'more') {
       const onBackPress = () => {
-        router.push('/(tabs)/more' as any);
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)/dashboard' as any);
+        }
         return true;
       };
       const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
@@ -192,7 +196,7 @@ export default function SupportRequestsScreen() {
     return (
       <TouchableOpacity 
         style={styles.card} 
-        onPress={() => router.push(`/support-details/${item._id || item.id}`)}
+        onPress={() => router.push(`/support/${item._id || item.id}`)}
       >
         <View style={styles.cardHeader}>
           <Text style={styles.cardId}>{srNo}</Text>
@@ -250,7 +254,7 @@ export default function SupportRequestsScreen() {
         {!isSupportUser && (
           <View style={styles.viewDetailsBtn}>
             <Text style={styles.viewDetailsText}>View Request</Text>
-            <Feather name="chevron-right" size={16} color="#1650C8" />
+            <Feather name="chevron-right" size={16} color="#C62828" />
           </View>
         )}
       </TouchableOpacity>
@@ -276,7 +280,11 @@ export default function SupportRequestsScreen() {
           showBack={from === 'more'}
           onBack={() => {
             if (from === 'more') {
-              router.push('/(tabs)/more' as any);
+              if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)/dashboard' as any);
+        }
             }
           }}
         />
@@ -328,7 +336,7 @@ export default function SupportRequestsScreen() {
             data={filteredData}
             columns={isClosedTab ? closedColumns : openColumns}
             keyExtractor={(item: any) => item._id || item.id}
-            onRowPress={(item: any) => router.push(`/support-details/${item._id || item.id}`)}
+            onRowPress={(item: any) => router.push(`/support/${item._id || item.id}`)}
             renderMobileCard={renderMobileCard}
           />
         </>
@@ -359,9 +367,9 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   segmentActive: {
-    backgroundColor: '#1650C8',
+    backgroundColor: '#C62828',
     borderWidth: 1,
-    borderColor: '#1650C8',
+    borderColor: '#C62828',
   },
   segmentText: {
     fontSize: 14,
@@ -453,7 +461,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   viewDetailsText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 14,
     fontWeight: '500',
     marginRight: 4,

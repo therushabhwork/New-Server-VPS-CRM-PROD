@@ -180,9 +180,9 @@ export default function LeadsScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/lead-details/${item._id || item.id}`)}>
+        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/lead/${item._id || item.id}`)}>
           <Text style={styles.viewDetailsText}>View details</Text>
-          <Feather name="chevron-right" size={16} color="#1650C8" />
+          <Feather name="chevron-right" size={16} color="#C62828" />
         </TouchableOpacity>
       </View>
     );
@@ -225,7 +225,7 @@ export default function LeadsScreen() {
             data={filteredData}
             columns={columns}
             keyExtractor={(item: any) => item._id || item.id}
-            onRowPress={(item: any) => router.push(`/lead-details/${item._id || item.id}`)}
+            onRowPress={(item: any) => router.push(`/lead/${item._id || item.id}`)}
             renderMobileCard={renderMobileCard}
           />
           <StageFilterModal
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   viewDetailsText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 14,
     fontWeight: '500',
     marginRight: 4,

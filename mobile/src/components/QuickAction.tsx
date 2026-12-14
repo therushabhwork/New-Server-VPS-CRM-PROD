@@ -47,7 +47,10 @@ export function QuickAction({ title, icon, iconFamily = 'Feather', variant = 'se
         style,
         pressed && styles.pressed
       ]}
-      onPress={onPress}
+      onPress={() => {
+        console.log('[QuickAction] Tapped:', title);
+        onPress?.();
+      }}
     >
       {({ pressed }) => (
         <>

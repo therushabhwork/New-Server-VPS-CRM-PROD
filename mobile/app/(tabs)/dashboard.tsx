@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Image, Modal, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -13,6 +13,12 @@ import { StatCard } from '../../src/components/StatCard';
 import { ActivityItem } from '../../src/components/ActivityItem';
 import { QuickAction } from '../../src/components/QuickAction';
 import { SearchBar } from '../../src/components/SearchBar';
+import { AccountWizard } from '../../src/components/accounts/AccountWizard';
+import { AppHeader } from '../../src/components/ui/AppHeader';
+import QuotationsScreen from './quotations';
+import RemindersScreen from './reminders';
+import SupportScreen from './support';
+import GroupAccountsScreen from './group-accounts';
 import { ReminderDateSelector } from '../../src/components/reminders/ReminderDateSelector';
 import { DealsHeroCard, DealItem } from '../../src/components/deals/DealsHeroCard';
 import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
@@ -30,6 +36,7 @@ interface DashboardMetrics {
 }
 
 export default function DashboardScreen() {
+  const navigation = useNavigation();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [isolatedAccountsCount, setIsolatedAccountsCount] = useState<number | string>('-');
   const [dealsList, setDealsList] = useState<DealItem[]>([]);
@@ -39,6 +46,8 @@ export default function DashboardScreen() {
   const [profileDropdownVisible, setProfileDropdownVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
   const [activeQuickActionIndex, setActiveQuickActionIndex] = useState<number>(0);
+  const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+  const [debugModalScreen, setDebugModalScreen] = useState<'quotations' | 'reminders' | 'support' | 'group-accounts' | null>(null);
   const { user, logout } = useAuth();
   const { showNotification } = useSocket();
   const insets = useSafeAreaInsets();
@@ -140,7 +149,7 @@ export default function DashboardScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bgDashboard, paddingTop: insets.top }}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 90 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
@@ -224,6 +233,7 @@ export default function DashboardScreen() {
       <View style={[styles.section, styles.sliderSection]}>
         <ScrollView 
           horizontal 
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false} 
           style={styles.horizontalScroll} 
           contentContainerStyle={{ paddingRight: 40, paddingVertical: 2 }}
@@ -234,8 +244,9 @@ export default function DashboardScreen() {
             variant="primary" 
             isActive={activeQuickActionIndex === 0}
             onPress={() => {
+              console.log('[UserDashboard] Add Account pressed -> navigating to /accounts/new');
               setActiveQuickActionIndex(0);
-              router.push('/accounts/new');
+              router.push('/add-account');
             }} 
           />
           <QuickAction 
@@ -245,7 +256,7 @@ export default function DashboardScreen() {
             isActive={activeQuickActionIndex === 1}
             onPress={() => {
               setActiveQuickActionIndex(1);
-              router.push('/customers/new' as any);
+              router.navigate('/(tabs)/customers/new' as any);
             }} 
           />
           <QuickAction 
@@ -255,10 +266,38 @@ export default function DashboardScreen() {
             isActive={activeQuickActionIndex === 2}
             onPress={() => {
               setActiveQuickActionIndex(2);
-              router.push({ pathname: '/reminders/new', params: { date: selectedDate?.toISOString() } });
+              router.navigate({ pathname: '/(tabs)/reminders/new', params: { date: selectedDate?.toISOString() } });
             }} 
           />
-        </ScrollView>
+          <Modal
+        visible={showAddAccountModal}
+        animationType="slide"
+        onRequestClose={() => setShowAddAccountModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <AppHeader title="Add Account" showBack onBack={() => setShowAddAccountModal(false)} />
+          <AccountWizard onNavigateBack={() => setShowAddAccountModal(false)} />
+        </View>
+      </Modal>
+      <Modal
+        visible={debugModalScreen !== null}
+        animationType="slide"
+        onRequestClose={() => setDebugModalScreen(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <TouchableOpacity
+            onPress={() => setDebugModalScreen(null)}
+            style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#C62828', alignSelf: 'flex-end', margin: 10, borderRadius: 8 }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Close</Text>
+          </TouchableOpacity>
+          {debugModalScreen === 'quotations' && <QuotationsScreen />}
+          {debugModalScreen === 'reminders' && <RemindersScreen />}
+          {debugModalScreen === 'support' && <SupportScreen />}
+          {debugModalScreen === 'group-accounts' && <GroupAccountsScreen />}
+        </View>
+      </Modal>
+    </ScrollView>
       </View>
 
       {/* 4. Business Overview Section */}
@@ -276,13 +315,12 @@ export default function DashboardScreen() {
             onPress={() => router.push('/leads')} 
           />
           <StatCard 
-            title="My Group Accounts" 
+            title="My Search Accounts" 
             value={getMetric('leads')} 
             icon="users" 
-            iconFamily="FontAwesome5"
             variant="bento"
             style={{ width: bentoCardWidth }}
-            onPress={() => router.push('/group-accounts')} 
+            onPress={() => router.push('/my-search-accounts')} 
           />
         </View>
 
@@ -311,7 +349,7 @@ export default function DashboardScreen() {
             icon="file-text" 
             variant="bento"
             style={{ width: bentoCardWidth }}
-            onPress={() => router.push('/quotations')} 
+            onPress={() => router.push('/all-quotations')} 
           />
         </View>
       </View>
@@ -327,7 +365,7 @@ export default function DashboardScreen() {
                 {getDateLabel(selectedDate)}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => router.push({ pathname: '/reminders', params: { date: selectedDate?.toISOString() } })} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity onPress={() => router.push({ pathname: '/all-reminders', params: { date: selectedDate?.toISOString() } })} style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={{ fontSize: 13, color: colors.dashboardIconColor, marginRight: 4, fontWeight: '500' }}>View Calendar</Text>
               <Feather name="chevron-right" size={16} color={colors.dashboardIconColor} />
             </TouchableOpacity>
@@ -343,7 +381,7 @@ export default function DashboardScreen() {
             styles.supportButton,
             pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }
           ]}
-          onPress={() => router.push('/support')}
+          onPress={() => router.push('/all-support')}
         >
           <View style={styles.supportIconCircle}>
             <Feather name="headphones" size={20} color={colors.dashboardIconColor} />
@@ -387,7 +425,35 @@ export default function DashboardScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
-      </ScrollView>
+        <Modal
+        visible={showAddAccountModal}
+        animationType="slide"
+        onRequestClose={() => setShowAddAccountModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <AppHeader title="Add Account" showBack onBack={() => setShowAddAccountModal(false)} />
+          <AccountWizard onNavigateBack={() => setShowAddAccountModal(false)} />
+        </View>
+      </Modal>
+      <Modal
+        visible={debugModalScreen !== null}
+        animationType="slide"
+        onRequestClose={() => setDebugModalScreen(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <TouchableOpacity
+            onPress={() => setDebugModalScreen(null)}
+            style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#C62828', alignSelf: 'flex-end', margin: 10, borderRadius: 8 }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Close</Text>
+          </TouchableOpacity>
+          {debugModalScreen === 'quotations' && <QuotationsScreen />}
+          {debugModalScreen === 'reminders' && <RemindersScreen />}
+          {debugModalScreen === 'support' && <SupportScreen />}
+          {debugModalScreen === 'group-accounts' && <GroupAccountsScreen />}
+        </View>
+      </Modal>
+    </ScrollView>
     </View>
   );
 }

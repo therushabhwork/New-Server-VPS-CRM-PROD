@@ -13,9 +13,9 @@ export default function MoreScreen() {
   const insets = useSafeAreaInsets();
 
   const menuItems = [
-    { label: 'Quotations', icon: 'file-text', onPress: () => router.push('/quotations?from=more') },
-    { label: 'Support Requests', icon: 'help-circle', onPress: () => router.push('/support?from=more') },
-    { label: 'Tasks', icon: 'check-square', onPress: () => router.push('/reminders?from=more') },
+    { label: 'Quotations', icon: 'file-text', onPress: () => router.push('/(tabs)/quotations?from=more') },
+    { label: 'Support Requests', icon: 'help-circle', onPress: () => router.push('/(tabs)/support?from=more') },
+    { label: 'Tasks', icon: 'check-square', onPress: () => router.push('/(tabs)/reminders?from=more') },
   ];
 
   // Helper to get initials

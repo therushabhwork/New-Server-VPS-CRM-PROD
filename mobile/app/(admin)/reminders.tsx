@@ -6,6 +6,7 @@ import { BackHandler } from 'react-native';
 import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
+import { DetailPreviewModal } from '../../src/components/ui/DetailPreviewModal';
 import { CalendarButton } from '../../src/components/reminders/CalendarButton';
 import { CalendarModal } from '../../src/components/calendar/CalendarModal';
 import { TimelineReminderList } from '../../src/components/reminders/timeline/TimelineReminderList';
@@ -22,6 +23,7 @@ export default function TasksScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCalendarVisible, setIsCalendarVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedReminder, setSelectedReminder] = useState<any>(null);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState('');
@@ -71,7 +73,11 @@ export default function TasksScreen() {
   useEffect(() => {
     if (from === 'more') {
       const onBackPress = () => {
-        router.push('/(admin)/more' as any);
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(admin)/dashboard' as any);
+        }
         return true;
       };
       const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
@@ -126,7 +132,11 @@ export default function TasksScreen() {
         showBack={from === 'more'}
         onBack={() => {
           if (from === 'more') {
-            router.push('/(admin)/more' as any);
+            if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(admin)/dashboard' as any);
+        }
           }
         }}
         rightContent={
@@ -161,14 +171,32 @@ export default function TasksScreen() {
                     </TouchableOpacity>
                   )}
                 />
-              </View>
-            </View>
-          </View>
+                <DetailPreviewModal
+        visible={selectedReminder !== null}
+        title={selectedReminder?.title || selectedReminder?.taskName || 'Reminder Details'}
+        item={selectedReminder}
+        onClose={() => setSelectedReminder(null)}
+      />
+    </View>
+              <DetailPreviewModal
+        visible={selectedReminder !== null}
+        title={selectedReminder?.title || selectedReminder?.taskName || 'Reminder Details'}
+        item={selectedReminder}
+        onClose={() => setSelectedReminder(null)}
+      />
+    </View>
+            <DetailPreviewModal
+        visible={selectedReminder !== null}
+        title={selectedReminder?.title || selectedReminder?.taskName || 'Reminder Details'}
+        item={selectedReminder}
+        onClose={() => setSelectedReminder(null)}
+      />
+    </View>
           
           <TimelineReminderList
             data={filteredData}
             accountMap={accountMap}
-            onRowPress={(item: any) => router.push(`/reminder-details/${item._id || item.id}`)}
+            onRowPress={(item: any) => setSelectedReminder(item)}
           />
           
           {filteredData.length === 0 && (
@@ -177,7 +205,13 @@ export default function TasksScreen() {
               <Text style={styles.emptyStateText}>
                 No reminders found
               </Text>
-            </View>
+              <DetailPreviewModal
+        visible={selectedReminder !== null}
+        title={selectedReminder?.title || selectedReminder?.taskName || 'Reminder Details'}
+        item={selectedReminder}
+        onClose={() => setSelectedReminder(null)}
+      />
+    </View>
           )}
         </>
       )}
@@ -201,9 +235,15 @@ export default function TasksScreen() {
         placeholder="Search reminders..."
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/reminders/new')}>
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/(admin)/reminders/new')}>
         <Feather name="plus" size={24} color="#FFF" />
       </TouchableOpacity>
+      <DetailPreviewModal
+        visible={selectedReminder !== null}
+        title={selectedReminder?.title || selectedReminder?.taskName || 'Reminder Details'}
+        item={selectedReminder}
+        onClose={() => setSelectedReminder(null)}
+      />
     </View>
   );
 }

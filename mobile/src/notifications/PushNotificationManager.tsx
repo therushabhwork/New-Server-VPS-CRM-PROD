@@ -112,6 +112,11 @@ export function PushNotificationManager() {
           return;
         }
 
+        if (Platform.OS === 'android' && Constants.appOwnership === 'expo') {
+          console.log('[NOTIFICATION] Skipping remote push token registration in Expo Go on Android.');
+          return;
+        }
+
         try {
           // ADVANCED DIAGNOSTICS: First fetch the raw Native Device Token (FCM/APNs)
           console.log('[NOTIFICATION] Attempting to fetch RAW Native Device Token (Firebase/APNs)...');
@@ -119,6 +124,10 @@ export function PushNotificationManager() {
           console.log(`[NOTIFICATION] SUCCESS! Raw Native Token: ${nativeToken.data}`);
           console.log(`[NOTIFICATION] Native Token Type: ${nativeToken.type}`);
         } catch (nativeErr: any) {
+          if (nativeErr?.message?.includes('Expo Go')) {
+            console.log('[NOTIFICATION] Skipping remote push token registration in Expo Go on Android.');
+            return;
+          }
           console.error('[NOTIFICATION] FATAL ERROR: Failed to get RAW Native Device Token!', nativeErr);
           Alert.alert(
             "Firebase Configuration Error",
@@ -131,6 +140,10 @@ export function PushNotificationManager() {
           token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
           console.log(`[NOTIFICATION] SUCCESS! Expo Push Token: ${token}`);
         } catch (error: any) {
+          if (error?.message?.includes('Expo Go')) {
+            console.log('[NOTIFICATION] Skipping Expo push token in Expo Go on Android.');
+            return;
+          }
           console.error("[NOTIFICATION] Failed to get Expo Push Token:", error);
           Alert.alert("Expo Push Error", "Failed to fetch Expo push token: " + error.message);
           return;

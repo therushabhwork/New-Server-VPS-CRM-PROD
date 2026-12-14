@@ -1,17 +1,63 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, Linking, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import apiClient from '../../src/api/client';
+import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
+import { AppHeader } from '../../src/components/ui/AppHeader';
+import { DetailHeader } from '../../src/components/details/DetailHeader';
+import { PipelineProgress } from '../../src/components/details/PipelineProgress';
+import { ExpandableSection } from '../../src/components/details/ExpandableSection';
+import { ActivityUpdates } from '../../src/components/details/ActivityUpdates';
+import { QuickActions } from '../../src/components/details/QuickActions';
+import { BottomSheet } from '../../src/components/details/BottomSheet';
+import { EditableFieldRow } from '../../src/components/details/EditableFieldRow';
+import { RemarkBottomSheet } from '../../src/components/remarks/RemarkBottomSheet';
+import { colors } from '../../src/theme/colors';
 
 export default function LeadDetailScreen() {
   const { id } = useLocalSearchParams();
   const [lead, setLead] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [remarkOpen, setRemarkOpen] = useState(false);
+  const [remarksList, setRemarksList] = useState<any[]>([]);
+
+  const fetchRemarks = async () => {
+    try {
+      const res = await apiClient.get('/remarks', {
+        params: { relatedEntityType: 'account', relatedEntityId: id },
+      });
+      const list = res.data?.data || res.data?.remarks || [];
+      if (Array.isArray(list)) {
+        setRemarksList(
+          list.map((r: any) => ({
+            id: r._id || r.id,
+            description: r.content || r.remark || r.description || r.message || '',
+            userName: r.userName || r.createdByName || r.createdBy,
+            createdAt: r.createdAt,
+            type: (r.isSystem || r.category === 'system' || (r.content || '').toLowerCase().startsWith('re-assign') ? 'system' : 'recent') as 'system' | 'recent',
+          }))
+        );
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (id) fetchRemarks();
+  }, [id]);
+
+  const handleUpdateField = async (key: string, val: string) => {
+    try {
+      await apiClient.put(`/leads/${id}`, { [key]: val });
+      setLead((prev: any) => ({ ...prev, [key]: val }));
+    } catch {
+      Alert.alert('Error', 'Failed to update field');
+    }
+  };
 
   useEffect(() => {
     const fetchLead = async () => {
       try {
-        const response = await apiClient.get(`/deals/${id}`);
+        const response = await apiClient.get(`/leads/${id}`);
         if (response.data?.success) {
           setLead(response.data.data);
         }
@@ -41,31 +87,67 @@ export default function LeadDetailScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>{lead.title || 'Untitled Deal'}</Text>
-        
-        <View style={styles.row}>
-          <Text style={styles.label}>Value:</Text>
-          <Text style={styles.value}>${lead.value || 0}</Text>
-        </View>
-        
-        <View style={styles.row}>
-          <Text style={styles.label}>Stage:</Text>
-          <Text style={styles.value}>{lead.stage || 'New'}</Text>
-        </View>
-        
-        <View style={styles.row}>
-          <Text style={styles.label}>Company:</Text>
-          <Text style={styles.value}>{lead.company_name || 'N/A'}</Text>
-        </View>
-        
-        <View style={styles.row}>
-          <Text style={styles.label}>Close Date:</Text>
-          <Text style={styles.value}>{lead.expected_close_date ? new Date(lead.expected_close_date).toLocaleDateString() : 'N/A'}</Text>
-        </View>
-      </View>
-    </ScrollView>
+    <RootBottomNav>
+      <AppHeader title="Account Details" showBack />
+      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+        <DetailHeader
+          title={lead.accountName || lead.customerName || lead.name || lead.title || 'Account Details'}
+          subtitle={lead.projectName ? `Project: ${lead.projectName}` : undefined}
+          status={lead.accountStatus || lead.status || 'New'}
+          owner={lead.accountOwner || lead.ownerUserId}
+          meta={lead.state}
+        />
+        <PipelineProgress
+          title="ACCOUNT PIPELINE"
+          currentStage={lead.stage || lead.accountStatus || lead.status}
+          owner={lead.accountOwner || lead.ownerUserId}
+          updatedAt={lead.updatedAt}
+        />
+        <QuickActions
+          actions={[
+            { key: 'email', label: 'Email', icon: 'mail', onPress: () => lead.email && Linking.openURL(`mailto:${lead.email}`) },
+            { key: 'call', label: 'Call', icon: 'phone', onPress: () => (lead.phone || lead.contactMobile) && Linking.openURL(`tel:${lead.phone || lead.contactMobile}`) },
+            { key: 'remark', label: 'Remark', icon: 'message-square', onPress: () => setRemarkOpen(true) },
+            { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => {} },
+            { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => {} },
+            { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => {} },
+            { key: 'po', label: 'Convert PO', icon: 'repeat', onPress: () => {} },
+          ]}
+        />
+        <ExpandableSection title="Contact & Address" defaultExpanded>
+          <EditableFieldRow label="Contact Person" fieldKey="contactPerson" value={lead.contactPerson} onSave={handleUpdateField} />
+          <EditableFieldRow label="Phone" fieldKey="phone" value={lead.phone || lead.contactMobile} onSave={handleUpdateField} />
+          <EditableFieldRow label="Email" fieldKey="email" value={lead.email} onSave={handleUpdateField} />
+          <EditableFieldRow label="Address" fieldKey="address" value={lead.address} onSave={handleUpdateField} />
+          <EditableFieldRow label="State" fieldKey="state" value={lead.state} onSave={handleUpdateField} />
+        </ExpandableSection>
+        <ExpandableSection title="Customer & Project Information" defaultExpanded={false}>
+          <View style={styles.row}><Text style={styles.label}>Customer Name</Text><Text style={styles.value}>{lead.customerName || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Industry Type</Text><Text style={styles.value}>{lead.industryType || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Category</Text><Text style={styles.value}>{lead.accountCategory || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Description</Text><Text style={styles.value}>{lead.description || '-'}</Text></View>
+        </ExpandableSection>
+        <ExpandableSection title="Additional Information" defaultExpanded={false}>
+          <View style={styles.row}><Text style={styles.label}>Project Location</Text><Text style={styles.value}>{lead.projectLocation || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Consultant Name</Text><Text style={styles.value}>{lead.consultantName || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>PMC Name</Text><Text style={styles.value}>{lead.pmcName || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Architect Name</Text><Text style={styles.value}>{lead.architectName || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Alternate Phone</Text><Text style={styles.value}>{lead.alternatePhone || '-'}</Text></View>
+          <View style={styles.row}><Text style={styles.label}>Alternate Email</Text><Text style={styles.value}>{lead.alternateEmail || '-'}</Text></View>
+        </ExpandableSection>
+        <ExpandableSection title="Activity & Updates" defaultExpanded={false}>
+          <ActivityUpdates items={[...remarksList, ...(lead.activities || []).map((a: any) => ({ ...a, type: 'system' as const }))]} />
+        </ExpandableSection>
+      </ScrollView>
+      <RemarkBottomSheet
+        visible={remarkOpen}
+        entityType="account"
+        entityId={String(id || '')}
+        recordName={lead.accountName || lead.customerName || lead.name || 'Account'}
+        onClose={() => setRemarkOpen(false)}
+        onSaved={fetchRemarks}
+      />
+    </RootBottomNav>
   );
 }
 

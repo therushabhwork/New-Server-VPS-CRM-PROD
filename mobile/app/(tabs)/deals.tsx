@@ -174,7 +174,7 @@ export default function DealsScreen() {
           )}
         </View>
         
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/deal-details/${item._id || item.id}`)}>
+        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/deal/${item._id || item.id}`)}>
           <Text style={styles.viewDetailsText}>View Details</Text>
           <Feather name="chevron-right" size={16} color="#33447D" />
         </TouchableOpacity>
@@ -214,7 +214,7 @@ export default function DealsScreen() {
           
           {!isSearchVisible && (
             <ListControls 
-              onAddPress={() => router.push('/deals/new')} 
+              onAddPress={() => router.push({ pathname: '/add-account', params: { existingCustomer: 'true' } })} 
               addLabel="Add Deal" 
               variant="slider"
             />
@@ -223,7 +223,7 @@ export default function DealsScreen() {
             data={filteredData}
             columns={columns}
             keyExtractor={(item: any) => item._id || item.id}
-            onRowPress={(item: any) => router.push(`/deal-details/${item._id || item.id}`)}
+            onRowPress={(item: any) => router.push(`/deal/${item._id || item.id}`)}
             renderMobileCard={renderMobileCard}
           />
         </>

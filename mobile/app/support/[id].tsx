@@ -2,8 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import apiClient from '../../src/api/client';
+import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 
 export default function SupportDetailScreen() {
+  return (
+    <RootBottomNav>
+      <SupportDetailContent />
+    </RootBottomNav>
+  );
+}
+
+function SupportDetailContent() {
   const { id } = useLocalSearchParams();
   const [ticket, setTicket] = useState<any>(null);
   const [replies, setReplies] = useState<any[]>([]);

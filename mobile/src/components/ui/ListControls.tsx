@@ -50,7 +50,7 @@ export const ListControls: React.FC<ListControlsProps> = ({
             ]} 
             onPress={onAddPress}
           >
-            <Feather name="plus" size={16} color={isSlider ? '#1650C8' : '#ffffff'} style={{ marginRight: 4 }} />
+            <Feather name="plus" size={16} color={isSlider ? '#C62828' : '#ffffff'} style={{ marginRight: 4 }} />
             <Text style={[styles.addButtonText, isSlider && styles.sliderAddButtonText]}>{addLabel}</Text>
           </TouchableOpacity>
         )}
@@ -91,8 +91,8 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   addButton: {
-    backgroundColor: '#1650C8',
-    borderColor: '#1650C8',
+    backgroundColor: '#C62828',
+    borderColor: '#C62828',
   },
   addButtonText: {
     fontSize: 13,
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sliderAddButtonText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 13,
     fontWeight: '600',
   }

@@ -163,10 +163,10 @@ const styles = StyleSheet.create({
     width: CIRCLE_SIZE,
     height: CIRCLE_SIZE,
     borderRadius: CIRCLE_SIZE / 2,
-    backgroundColor: '#1650C8',
+    backgroundColor: '#C62828',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1650C8',
+    shadowColor: '#C62828',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   activeLabel: {
-    color: '#1650C8',
+    color: '#C62828',
     fontWeight: '700',
   },
   inactiveLabel: {

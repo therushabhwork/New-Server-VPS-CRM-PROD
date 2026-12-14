@@ -11,7 +11,7 @@ interface CalendarButtonProps {
 export const CalendarButton: React.FC<CalendarButtonProps> = ({ onPress, isActive, style }) => {
   return (
     <TouchableOpacity style={[styles.button, isActive ? styles.activeButton : styles.inactiveButton, style]} onPress={onPress}>
-      <Feather name="calendar" size={20} color={isActive ? "#FFFFFF" : "#1650C8"} />
+      <Feather name="calendar" size={20} color={isActive ? "#FFFFFF" : "#C62828"} />
     </TouchableOpacity>
   );
 };
@@ -26,8 +26,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   activeButton: {
-    backgroundColor: '#1650C8',
-    borderColor: '#1650C8',
+    backgroundColor: '#C62828',
+    borderColor: '#C62828',
   },
   inactiveButton: {
     backgroundColor: '#FFFFFF',

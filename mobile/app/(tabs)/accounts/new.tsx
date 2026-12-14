@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AccountWizard, AccountWizardRef } from '../../../src/components/accounts/AccountWizard';
 import { StyleSheet, View } from 'react-native';
 import { colors } from '../../../src/theme/colors';
@@ -10,6 +10,11 @@ export default function NewAccountScreen() {
   const { user } = useAuth();
   const wizardRef = useRef<AccountWizardRef>(null);
   const [currentStep, setCurrentStep] = useState(1);
+
+  useEffect(() => {
+    console.log('[NewAccountScreen:(tabs)] Mounted');
+    return () => console.log('[NewAccountScreen:(tabs)] Unmounted');
+  }, []);
 
   const handleNavigateToAccounts = () => {
     if (router.canGoBack()) {

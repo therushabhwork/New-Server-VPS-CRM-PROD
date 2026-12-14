@@ -34,7 +34,7 @@ export const SummaryWidget: React.FC<SummaryWidgetProps> = ({ title, totalCount,
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#1650C8',
+    backgroundColor: '#C62828',
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,

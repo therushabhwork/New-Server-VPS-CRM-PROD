@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   selectedCard: {
-    backgroundColor: '#1650C8',
-    shadowColor: '#1650C8',
+    backgroundColor: '#C62828',
+    shadowColor: '#C62828',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -148,8 +148,8 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   selectedCardDashboard: {
-    backgroundColor: '#1650C8',
-    shadowColor: '#1650C8',
+    backgroundColor: '#C62828',
+    shadowColor: '#C62828',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,

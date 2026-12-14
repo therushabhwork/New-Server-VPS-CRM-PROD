@@ -14,9 +14,9 @@ export default function MoreScreen() {
   const [showLegal, setShowLegal] = useState(false);
 
   const menuItems = [
-    { label: 'Quotations', icon: 'file-text', onPress: () => router.push('/quotations?from=more') },
-    { label: 'Support Requests', icon: 'help-circle', onPress: () => router.push('/support?from=more') },
-    { label: 'Tasks', icon: 'check-square', onPress: () => router.push('/reminders?from=more') },
+    { label: 'Quotations', icon: 'file-text', onPress: () => router.push('/(admin)/quotations?from=more') },
+    { label: 'Support Requests', icon: 'help-circle', onPress: () => router.push('/(admin)/support?from=more') },
+    { label: 'Tasks', icon: 'check-square', onPress: () => router.push('/(admin)/reminders?from=more') },
   ];
 
   // Helper to get initials

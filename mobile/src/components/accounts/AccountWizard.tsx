@@ -13,6 +13,9 @@ import { WizardHeader } from './WizardHeader';
 import { FormField } from './FormField';
 import { SelectField } from './SelectField';
 import { DateField } from './DateField';
+import { CustomerSearch, CustomerRecord } from './CustomerSearch';
+import { CustomerDetailsCard } from './CustomerDetailsCard';
+import { ProjectDetailsForm } from './ProjectDetailsForm';
 import { AccountForm } from '../../types/account';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -38,10 +41,15 @@ export interface AccountWizardRef {
   stepBack: () => boolean;
 }
 
-export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack?: () => void; onStepChange?: (step: number) => void }>(
-  ({ onNavigateBack, onStepChange }, ref) => {
+export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistingCustomer?: boolean; onNavigateBack?: () => void; onStepChange?: (step: number) => void }>(
+  ({ initialExistingCustomer = false, onNavigateBack, onStepChange }, ref) => {
     const insets = useSafeAreaInsets();
     const [step, setStep] = useState(1);
+    const [isExistingCustomer, setIsExistingCustomer] = useState(Boolean(initialExistingCustomer));
+    const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
+    const [projectDetails, setProjectDetails] = useState<Record<string, string>>({});
+    const [showSecondaryPhone, setShowSecondaryPhone] = useState(false);
+    const [secondaryPhone, setSecondaryPhone] = useState('');
 
     React.useImperativeHandle(ref, () => ({
       stepBack: () => {
@@ -54,6 +62,12 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
     }));
 
     React.useEffect(() => {
+      console.log('[AccountWizard] Mounted, step:', step);
+      return () => console.log('[AccountWizard] Unmounted');
+    }, []);
+
+    React.useEffect(() => {
+      console.log('[AccountWizard] Step changed to:', step);
       if (onStepChange) {
         onStepChange(step);
       }
@@ -136,6 +150,10 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
 
   const validateStep1 = () => {
     const nextErrors: Record<string, string> = {};
+    if (isExistingCustomer) {
+      if (!selectedCustomer) nextErrors.customer = 'Please select an existing customer';
+      return nextErrors;
+    }
     if (!form.accountName.trim()) nextErrors.accountName = 'Required';
     if (!form.accountCategory) nextErrors.accountCategory = 'Required';
     if (!form.accountOwner) nextErrors.accountOwner = 'Required';
@@ -148,7 +166,28 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
 
   const submitAccount = async (data: AccountForm) => {
     try {
-      const res = await apiClient.post('/leads', data);
+      const endpoint = isExistingCustomer ? '/deals' : '/leads';
+      const resolvedCustomerName = data.customerName?.trim() || data.accountName;
+      const secondaryPayload = secondaryPhone.trim() ? { secondaryPhone: secondaryPhone.trim() } : {};
+      const payload = isExistingCustomer
+        ? {
+            ...data,
+            ...projectDetails,
+            ...secondaryPayload,
+            customerId: selectedCustomer?._id || selectedCustomer?.id,
+            customerName:
+              (selectedCustomer?.customerName && String(selectedCustomer.customerName).toLowerCase() !== 'null'
+                ? selectedCustomer.customerName
+                : '') || resolvedCustomerName,
+            dealName: projectDetails.projectName || data.accountName || selectedCustomer?.customerName || 'Account Deal',
+            title: projectDetails.projectName || data.accountName || selectedCustomer?.customerName || 'Account Deal',
+            amount: Number(projectDetails.dealValue) || 0,
+            status: 'new',
+            stage: 'new',
+            isExistingCustomer: true,
+          }
+        : { ...data, ...secondaryPayload, customerName: resolvedCustomerName };
+      const res = await apiClient.post(endpoint, payload);
       const createdLead = res.data?.data;
       
       if (createdLead && (data.reminderDate || data.remark)) {
@@ -195,7 +234,8 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
       }
     }
 
-    if (step < 4) {
+    const totalSteps = isExistingCustomer ? 3 : 4;
+    if (step < totalSteps) {
       setStep((val) => val + 1);
     } else {
       console.log('SUBMIT', form);
@@ -209,7 +249,7 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.card}>
-        <WizardHeader currentStep={step} />
+        <WizardHeader currentStep={step} totalSteps={isExistingCustomer ? 3 : 4} />
 
         <ScrollView
           style={styles.scroll}
@@ -219,7 +259,66 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
         >
           {step === 1 && (
             <>
-              <SectionTitle>Account Basic Details</SectionTitle>
+              <Pressable
+                onPress={() => setIsExistingCustomer((prev) => !prev)}
+                style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 10 }}
+              >
+                <View
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 4,
+                    borderWidth: 1.5,
+                    borderColor: isExistingCustomer ? colors.primary : colors.border,
+                    backgroundColor: isExistingCustomer ? colors.primary : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {isExistingCustomer && <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>✓</Text>}
+                </View>
+                <Text style={{ color: colors.textPrimary, fontSize: 14, flex: 1 }}>
+                  Are your current Account is existing Customer?
+                </Text>
+              </Pressable>
+              {isExistingCustomer && (
+                <>
+                  <CustomerSearch
+                    selectedCustomer={selectedCustomer}
+                    onSelectCustomer={(customer) => {
+                      setSelectedCustomer(customer);
+                      const name = customer.customerName || customer.name || '';
+                      if (name) {
+                        update('customerName', name);
+                        update('accountName', name);
+                      }
+                      if (customer.customerOwner || customer.ownerUserId) {
+                        update('accountOwner', customer.customerOwner || customer.ownerUserId || '');
+                      }
+                      if (customer.state) {
+                        update('state', customer.state);
+                      }
+                      if (customer.address) {
+                        update('address', customer.address);
+                      }
+                      if (customer.industryType) {
+                        update('industryType', customer.industryType);
+                      }
+                    }}
+                    onClearCustomer={() => setSelectedCustomer(null)}
+                  />
+                  {selectedCustomer && <CustomerDetailsCard customer={selectedCustomer} />}
+                  <SectionTitle>Project Details</SectionTitle>
+                  <ProjectDetailsForm
+                    projectDetails={projectDetails}
+                    onChange={(key, val) => setProjectDetails((prev) => ({ ...prev, [key]: val }))}
+                    activeOwners={activeOwners.map((o) => ({ label: o, value: o }))}
+                  />
+                </>
+              )}
+              {!isExistingCustomer && (
+                <>
+                  <SectionTitle>Account Basic Details</SectionTitle>
               <FormField
                 label="Account Name"
                 required
@@ -312,10 +411,12 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
                 onChange={(val) => update('industryType', val)}
                 error={errors.industryType}
               />
+                </>
+              )}
             </>
           )}
 
-          {step === 2 && (
+          {!isExistingCustomer && step === 2 && (
             <>
               <SectionTitle>Project Details</SectionTitle>
               <FormField
@@ -336,7 +437,7 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
             </>
           )}
 
-          {step === 3 && (
+          {(isExistingCustomer ? step === 2 : step === 3) && (
             <>
               <SectionTitle>Contacts</SectionTitle>
               <FormField
@@ -362,6 +463,24 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
                 value={form.contactPhone}
                 onChangeText={(val) => update('contactPhone', val)}
               />
+              {!showSecondaryPhone ? (
+                <Pressable
+                  onPress={() => setShowSecondaryPhone(true)}
+                  style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 6 }}
+                >
+                  <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '700' }}>+</Text>
+                  <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
+                    Add Secondary Phone
+                  </Text>
+                </Pressable>
+              ) : (
+                <FormField
+                  label="Secondary Phone"
+                  keyboardType="phone-pad"
+                  value={secondaryPhone}
+                  onChangeText={setSecondaryPhone}
+                />
+              )}
               <FormField
                 label="Contact Mobile"
                 keyboardType="phone-pad"
@@ -371,7 +490,7 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
             </>
           )}
 
-          {step === 4 && (
+          {(isExistingCustomer ? step === 3 : step === 4) && (
             <>
               <SectionTitle>Reminder & Remark</SectionTitle>
               <DateField
@@ -403,7 +522,7 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { onNavigateBack
             onPress={() => setStep((val) => Math.max(1, val - 1))}
           />
           <Button
-            title={step === 4 ? 'Save' : 'Next  ›'}
+            title={step === (isExistingCustomer ? 3 : 4) ? 'Save' : 'Next  ›'}
             onPress={handleNext}
           />
         </View>

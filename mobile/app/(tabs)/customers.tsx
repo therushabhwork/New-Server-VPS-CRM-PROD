@@ -152,7 +152,7 @@ export default function CustomersScreen() {
         
         <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/customer-details/${item.legacyId || item.id || item._id}`)}>
           <Text style={styles.viewDetailsText}>View Details</Text>
-          <Feather name="chevron-right" size={16} color="#1650C8" />
+          <Feather name="chevron-right" size={16} color="#C62828" />
         </TouchableOpacity>
       </View>
     );
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   viewDetailsText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 14,
     fontWeight: '500',
     marginRight: 4,

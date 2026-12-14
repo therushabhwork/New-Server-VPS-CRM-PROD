@@ -105,7 +105,7 @@ export default function QuotationsScreen() {
     const s = status.toLowerCase();
     if (s === 'approved') { statusColor = '#38a169'; statusBg = '#f0fff4'; }
     else if (s === 'rejected') { statusColor = '#e53e3e'; statusBg = '#fff5f5'; }
-    else if (s === 'sent') { statusColor = '#1650C8'; statusBg = '#E8EBF2'; }
+    else if (s === 'sent') { statusColor = '#C62828'; statusBg = '#E8EBF2'; }
 
     return (
       <View style={styles.card}>
@@ -142,9 +142,9 @@ export default function QuotationsScreen() {
           <Text style={styles.amountValue}>{amt}</Text>
         </View>
         
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/quotation-details/${item._id || item.id}`)}>
+        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/quotation/${item._id || item.id}`)}>
           <Text style={styles.viewDetailsText}>View Details</Text>
-          <Feather name="chevron-right" size={16} color="#1650C8" />
+          <Feather name="chevron-right" size={16} color="#C62828" />
         </TouchableOpacity>
       </View>
     );
@@ -194,7 +194,7 @@ export default function QuotationsScreen() {
             data={filteredData}
             columns={columns}
             keyExtractor={(item: any) => item._id || item.id}
-            onRowPress={(item: any) => router.push(`/quotation-details/${item._id || item.id}`)}
+            onRowPress={(item: any) => router.push(`/quotation/${item._id || item.id}`)}
             renderMobileCard={renderMobileCard}
           />
         </>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   viewDetailsText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 14,
     fontWeight: '500',
     marginRight: 4,

@@ -65,11 +65,11 @@ export default function GroupAccountsScreen() {
   }, [user]);
 
   const columns = [
-    { id: 'accountNo', header: 'Account No.', accessor: (item: any) => item.accountNo || item.leadNo || item.id || '-', width: 100 },
-    { id: 'accountName', header: 'Account Name', accessor: (item: any) => item.accountName || item.name || item.companyName || '-', width: 150 },
+    { id: 'accountNo', header: 'Account No.', accessor: (item: any) => item.dealNo || item.accountNo || item.leadNo || item.id || '-', width: 100 },
+    { id: 'accountName', header: 'Account Name', accessor: (item: any) => item.dealName || item.accountName || item.name || item.companyName || '-', width: 150 },
     { id: 'projectName', header: 'Project Name', accessor: (item: any) => item.projectName || item.project || '-', width: 150 },
-    { id: 'accountOwner', header: 'Account Owner', accessor: (item: any) => item.accountOwner || item.ownerUserId || '-', width: 120 },
-    { id: 'accountDate', header: 'Account Date', accessor: (item: any) => item.accountDate || item.createdAt ? new Date(item.accountDate || item.createdAt).toLocaleDateString() : '-', width: 100 },
+    { id: 'accountOwner', header: 'Account Owner', accessor: (item: any) => item.dealOwner || item.accountOwner || item.ownerUserId || '-', width: 120 },
+    { id: 'accountDate', header: 'Account Date', accessor: (item: any) => item.dealDate || item.accountDate || item.createdAt ? new Date(item.dealDate || item.accountDate || item.createdAt).toLocaleDateString() : '-', width: 100 },
     { id: 'accountCategory', header: 'Account Category', accessor: (item: any) => item.accountCategory || item.category || '-', width: 120 },
     { id: 'accountStatus', header: 'Account Status', accessor: (item: any) => item.accountStatus || item.status || '-', width: 100 },
     { id: 'accountState', header: 'Account State', accessor: (item: any) => item.accountState || item.state || '-', width: 100 },
@@ -169,7 +169,7 @@ export default function GroupAccountsScreen() {
         
         <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/lead-details/${item._id || item.id}`)}>
           <Text style={styles.viewDetailsText}>View details</Text>
-          <Feather name="chevron-right" size={16} color="#1650C8" />
+          <Feather name="chevron-right" size={16} color="#C62828" />
         </TouchableOpacity>
       </View>
     );
@@ -188,7 +188,7 @@ export default function GroupAccountsScreen() {
           placeholder="Search group accounts..."
         />
       ) : (
-        <AppHeader title="My Group Accounts" onSearch={() => setIsSearchVisible(true)} onFilter={() => setIsFilterVisible(true)} />
+        <AppHeader title="My Search Accounts" onSearch={() => setIsSearchVisible(true)} onFilter={() => setIsFilterVisible(true)} />
       )}
       
       {isLoading ? (
@@ -199,7 +199,7 @@ export default function GroupAccountsScreen() {
             <ResultsHeader count={filteredData.length} />
           ) : (
             <SummaryWidget 
-              title="My Group Accounts" 
+              title="My Search Accounts" 
               totalCount={data.length} 
               metrics={summaryMetrics} 
             />
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   viewDetailsText: {
-    color: '#1650C8',
+    color: '#C62828',
     fontSize: 14,
     fontWeight: '500',
     marginRight: 4,
