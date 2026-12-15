@@ -1,12 +1,23 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme/colors';
 
 const STAGES = [
   { key: 'new', label: 'New' },
+  { key: 'contacted', label: 'Contacted' },
+  { key: 'follow_up', label: 'Follow Up' },
+  { key: 'technical_offer', label: 'Technical\nOffer' },
+  { key: 'priority_1', label: 'Priority 1' },
+  { key: 'commercial_offer', label: 'Commercial\nOffer' },
+  { key: 'priority_2', label: 'Priority 2' },
   { key: 'quotation_sent', label: 'Quotation\nSent' },
+  { key: 'quote_revision', label: 'Quote\nRevision' },
   { key: 'order_received', label: 'Order\nReceived' },
-  { key: 'convert_to_po', label: 'PO\nConverted' },
+  { key: 'convert_to_po', label: 'Convert\nTo PO' },
+  { key: 'converted', label: 'Converted' },
+  { key: 'closed', label: 'Closed' },
+  { key: 'order_lost', label: 'Order Lost' },
+  { key: 'rejected', label: 'Rejected' },
 ];
 
 interface PipelineProgressProps {
@@ -22,20 +33,24 @@ export function PipelineProgress({
   owner,
   updatedAt,
 }: PipelineProgressProps) {
-  const normalized = (currentStage || 'new').toLowerCase();
+  const normalized = (currentStage || 'new').toLowerCase().replace(/[\s-]+/g, '_');
   const activeIdx = Math.max(
     0,
-    STAGES.findIndex(
-      (s) => normalized.includes(s.key) || normalized === s.label.replace('\n', ' ').toLowerCase()
-    )
+    STAGES.findIndex((s) => normalized === s.key || normalized.includes(s.key))
   );
-  const currentLabel = STAGES[activeIdx]?.label.replace('\n', ' ') || 'New';
+  const currentLabel = currentStage
+    ? currentStage.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : STAGES[activeIdx]?.label.replace('\n', ' ') || 'New';
 
   return (
     <View style={styles.card}>
       <Text style={styles.heading}>{title}</Text>
 
-      <View style={styles.trackRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.trackRow}
+      >
         {STAGES.map((stage, idx) => {
           const isDone = idx < activeIdx;
           const isCurrent = idx === activeIdx;
@@ -68,7 +83,7 @@ export function PipelineProgress({
             </React.Fragment>
           );
         })}
-      </View>
+      </ScrollView>
 
       <View style={styles.currentBar}>
         <View style={styles.currentPill}>
@@ -132,7 +147,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   line: {
-    flex: 1,
+    width: 24,
     height: 2,
     backgroundColor: colors.border,
     marginTop: 10,

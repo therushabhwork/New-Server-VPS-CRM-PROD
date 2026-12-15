@@ -4,6 +4,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { View, ActivityIndicator, StyleSheet, Modal, TouchableOpacity, Text, Linking } from 'react-native';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '../../src/theme/colors';
+import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform } from 'react-native';
 import CheckBox from 'expo-checkbox';
@@ -57,6 +58,7 @@ export default function TabLayout() {
   return (
     <>
       <Tabs 
+      tabBar={() => <RootBottomNav />}
       screenOptions={{ 
         tabBarActiveTintColor: '#C62828',
         tabBarInactiveTintColor: colors.textSecondary,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, Linking, TextInput, TouchableOpacity, Alert } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, Linking, TextInput, TouchableOpacity, Alert, BackHandler } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
 import apiClient from '../../src/api/client';
 import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 import { AppHeader } from '../../src/components/ui/AppHeader';
@@ -12,13 +13,28 @@ import { QuickActions } from '../../src/components/details/QuickActions';
 import { BottomSheet } from '../../src/components/details/BottomSheet';
 import { EditableFieldRow } from '../../src/components/details/EditableFieldRow';
 import { RemarkBottomSheet } from '../../src/components/remarks/RemarkBottomSheet';
+import { ChangeStatusModal } from '../../src/components/status/ChangeStatusModal';
+import { AddReminderModal } from '../../src/components/reminders/AddReminderModal';
 import { colors } from '../../src/theme/colors';
 
 export default function LeadDetailScreen() {
   const { id } = useLocalSearchParams();
+  const { user } = useAuth();
+  const handleBack = () => {
+    router.replace((user?.role === 'admin' ? '/(admin)/leads' : '/(tabs)/leads') as any);
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [user]);
   const [lead, setLead] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [remarkOpen, setRemarkOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [remarksList, setRemarksList] = useState<any[]>([]);
 
   const fetchRemarks = async () => {
@@ -88,8 +104,8 @@ export default function LeadDetailScreen() {
 
   return (
     <RootBottomNav>
-      <AppHeader title="Account Details" showBack />
-      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+      <AppHeader title="Account Details" showBack onBack={handleBack} />
+      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ padding: 10, paddingBottom: 110 }}>
         <DetailHeader
           title={lead.accountName || lead.customerName || lead.name || lead.title || 'Account Details'}
           subtitle={lead.projectName ? `Project: ${lead.projectName}` : undefined}
@@ -108,8 +124,8 @@ export default function LeadDetailScreen() {
             { key: 'email', label: 'Email', icon: 'mail', onPress: () => lead.email && Linking.openURL(`mailto:${lead.email}`) },
             { key: 'call', label: 'Call', icon: 'phone', onPress: () => (lead.phone || lead.contactMobile) && Linking.openURL(`tel:${lead.phone || lead.contactMobile}`) },
             { key: 'remark', label: 'Remark', icon: 'message-square', onPress: () => setRemarkOpen(true) },
-            { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => {} },
-            { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => {} },
+            { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => setReminderOpen(true) },
+            { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => setStatusOpen(true) },
             { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => {} },
             { key: 'po', label: 'Convert PO', icon: 'repeat', onPress: () => {} },
           ]}
@@ -146,6 +162,22 @@ export default function LeadDetailScreen() {
         recordName={lead.accountName || lead.customerName || lead.name || 'Account'}
         onClose={() => setRemarkOpen(false)}
         onSaved={fetchRemarks}
+      />
+      <ChangeStatusModal
+        visible={statusOpen}
+        entityType="account"
+        entityId={String(id || '')}
+        recordName={lead.accountName || lead.customerName || lead.name || 'Account'}
+        currentStatus={lead.accountStatus || lead.status || lead.stage}
+        onClose={() => setStatusOpen(false)}
+        onUpdated={(fields) => setLead((prev: any) => ({ ...prev, ...fields }))}
+      />
+      <AddReminderModal
+        visible={reminderOpen}
+        entityType="account"
+        entityId={String(id || '')}
+        recordName={lead.accountName || lead.customerName || lead.name || 'Account'}
+        onClose={() => setReminderOpen(false)}
       />
     </RootBottomNav>
   );

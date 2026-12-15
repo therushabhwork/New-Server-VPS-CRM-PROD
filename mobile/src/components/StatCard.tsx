@@ -11,12 +11,12 @@ interface PastelTheme {
 }
 
 const PASTEL_THEMES: Record<string, PastelTheme> = {
-  'Accounts': colors.pastel.accounts,
-  'My Search Accounts': colors.pastel.groupAccounts,
-  'Deals': colors.pastel.deals,
-  'Customers': colors.pastel.customers,
+  'Accounts': colors.pastel.supportRequests,
+  'My Search Accounts': colors.pastel.supportRequests,
+  'Deals': colors.pastel.supportRequests,
+  'Customers': colors.pastel.supportRequests,
   'Support Requests': colors.pastel.supportRequests,
-  'Quotations': colors.pastel.quotations,
+  'Quotations': colors.pastel.supportRequests,
 };
 
 interface StatCardProps {

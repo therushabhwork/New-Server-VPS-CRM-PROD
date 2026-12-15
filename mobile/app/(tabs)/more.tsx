@@ -34,7 +34,7 @@ export default function MoreScreen() {
         <Text style={styles.headerTitle}>Settings</Text>
       </View>
       
-      <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: spacing.xl }}>
+      <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 110 }}>
         
         <View style={styles.profileSection}>
           <View style={styles.avatarContainer}>

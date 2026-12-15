@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Alert, BackHandler, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
 import apiClient from '../../src/api/client';
 import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 import { AppHeader } from '../../src/components/ui/AppHeader';
@@ -13,13 +14,28 @@ import { QuickActions } from '../../src/components/details/QuickActions';
 import { BottomSheet } from '../../src/components/details/BottomSheet';
 import { EditableFieldRow } from '../../src/components/details/EditableFieldRow';
 import { RemarkBottomSheet } from '../../src/components/remarks/RemarkBottomSheet';
+import { ChangeStatusModal } from '../../src/components/status/ChangeStatusModal';
+import { AddReminderModal } from '../../src/components/reminders/AddReminderModal';
 import { colors } from '../../src/theme/colors';
 
 export default function DealDetailsPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const handleBack = () => {
+    router.replace((user?.role === 'admin' ? '/(admin)/deals' : '/(tabs)/deals') as any);
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [user]);
   const [deal, setDeal] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [remarkOpen, setRemarkOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [remarksList, setRemarksList] = useState<any[]>([]);
 
   const fetchRemarks = async () => {
@@ -96,7 +112,7 @@ export default function DealDetailsPage() {
 
   return (
     <RootBottomNav>
-      <AppHeader title="Deal Details" showBack />
+      <AppHeader title="Deal Details" showBack onBack={handleBack} />
       <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
         <DetailHeader
           title={deal.dealName || deal.projectName || deal.title || 'Deal Details'}
@@ -137,8 +153,8 @@ export default function DealDetailsPage() {
             { key: 'email', label: 'Email', icon: 'mail', onPress: () => deal.email && Linking.openURL(`mailto:${deal.email}`) },
             { key: 'call', label: 'Call', icon: 'phone', onPress: () => (deal.phone || deal.contactPhone) && Linking.openURL(`tel:${deal.phone || deal.contactPhone}`) },
             { key: 'remark', label: 'Remark', icon: 'message-square', onPress: () => setRemarkOpen(true) },
-            { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => {} },
-            { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => {} },
+            { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => setReminderOpen(true) },
+            { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => setStatusOpen(true) },
             { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => {} },
             { key: 'po', label: 'Convert PO', icon: 'repeat', onPress: () => {} },
           ]}
@@ -183,6 +199,22 @@ export default function DealDetailsPage() {
         recordName={deal.dealName || deal.projectName || deal.title || 'Deal'}
         onClose={() => setRemarkOpen(false)}
         onSaved={fetchRemarks}
+      />
+      <ChangeStatusModal
+        visible={statusOpen}
+        entityType="deal"
+        entityId={String(id || '')}
+        recordName={deal.dealName || deal.projectName || deal.title || 'Deal'}
+        currentStatus={deal.status || deal.stage}
+        onClose={() => setStatusOpen(false)}
+        onUpdated={(fields) => setDeal((prev: any) => ({ ...prev, ...fields }))}
+      />
+      <AddReminderModal
+        visible={reminderOpen}
+        entityType="deal"
+        entityId={String(id || '')}
+        recordName={deal.dealName || deal.projectName || deal.title || 'Deal'}
+        onClose={() => setReminderOpen(false)}
       />
     </RootBottomNav>
   );
