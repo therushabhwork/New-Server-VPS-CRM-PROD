@@ -100,7 +100,7 @@ export default function QuotationsScreen() {
     const status = item.status || '-';
     
     // Status color
-    let statusColor = '#4a5568';
+    let statusColor = '#C62828';
     let statusBg = '#edf2f7';
     const s = status.toLowerCase();
     if (s === 'approved') { statusColor = '#38a169'; statusBg = '#f0fff4'; }
@@ -112,8 +112,8 @@ export default function QuotationsScreen() {
         <View style={styles.cardHeader}>
           <Text style={styles.cardId}>{qtNo}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-              <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)' }]}>
+              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
             </View>
             <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4, marginLeft: 4 }}>
               <Feather name="trash-2" size={14} color="#DC2626" />

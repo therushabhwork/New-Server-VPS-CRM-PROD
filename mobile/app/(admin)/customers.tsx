@@ -10,6 +10,7 @@ import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
 import { ResultsHeader } from '../../src/components/ui/ResultsHeader';
+import { DetailPreviewModal } from '../../src/components/ui/DetailPreviewModal';
 import { colors } from '../../src/theme/colors';
 import { buildUserLookupMap, normalizeCustomerItem, resetSeenLegacyIds } from '../../src/utils/customerNormalizer';
 
@@ -19,6 +20,7 @@ export default function CustomersScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const fetchData = async () => {
     try {
@@ -149,7 +151,7 @@ export default function CustomersScreen() {
           </View>
         </View>
         
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/customer-details/${item.legacyId || item.id || item._id}`)}>
+        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => setSelectedCustomer(item)}>
           <Text style={styles.viewDetailsText}>View Details</Text>
           <Feather name="chevron-right" size={16} color="#C62828" />
         </TouchableOpacity>
@@ -192,8 +194,14 @@ export default function CustomersScreen() {
             data={filteredData}
             columns={columns}
             keyExtractor={(item: any) => item._id || item.id}
-            onRowPress={(item: any) => router.push(`/customer-details/${item.legacyId || item.id || item._id}`)}
+            onRowPress={(item: any) => setSelectedCustomer(item)}
             renderMobileCard={renderMobileCard}
+          />
+          <DetailPreviewModal
+            visible={selectedCustomer !== null}
+            title={selectedCustomer?.customerName || selectedCustomer?.name || 'Customer Details'}
+            item={selectedCustomer}
+            onClose={() => setSelectedCustomer(null)}
           />
         </>
       )}

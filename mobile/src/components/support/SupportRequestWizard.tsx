@@ -51,12 +51,14 @@ interface SupportForm {
   locationCapturedAt: string;
 }
 
+let cachedCustomers: any[] = [];
+
 export function SupportRequestWizard() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [owners, setOwners] = useState<{label: string, value: string}[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>(cachedCustomers);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
   const [isLocating, setIsLocating] = useState(false);
   const [selectedFile, setSelectedFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
@@ -104,6 +106,7 @@ export function SupportRequestWizard() {
       try {
         const response = await apiClient.get('/customers');
         const data = response.data?.data || [];
+        cachedCustomers = data;
         setCustomers(data);
       } catch (err) {
         console.error('Failed to load customers:', err);

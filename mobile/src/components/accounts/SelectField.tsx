@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, ScrollView, TextInput } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View, FlatList, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -90,28 +90,33 @@ export function SelectField({
                 autoCapitalize="none"
               />
             </View>
-            <ScrollView showsVerticalScrollIndicator={true} keyboardShouldPersistTaps="handled">
-              <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-                <View style={{ minWidth: '100%' }}>
-                  {filteredOptions.length === 0 ? <Text style={styles.noResults}>No results found</Text> : filteredOptions.map((option, index) => {
-                    const optLabel = getOptionLabel(option);
-                    const optValue = getOptionValue(option);
-                    return (
-                      <Pressable
-                        key={`${optValue}-${index}`}
-                        style={styles.option}
-                        onPress={() => {
-                          onChange(optValue);
-                          setVisible(false);
-                        }}
-                      >
-                        <Text style={styles.optionText}>{optLabel}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </ScrollView>
+            {filteredOptions.length === 0 ? (
+              <Text style={styles.noResults}>No results found</Text>
+            ) : (
+              <FlatList
+                data={filteredOptions}
+                keyExtractor={(option, index) => `${getOptionValue(option)}-${index}`}
+                keyboardShouldPersistTaps="handled"
+                initialNumToRender={15}
+                maxToRenderPerBatch={20}
+                windowSize={5}
+                renderItem={({ item: option }) => {
+                  const optLabel = getOptionLabel(option);
+                  const optValue = getOptionValue(option);
+                  return (
+                    <Pressable
+                      style={styles.option}
+                      onPress={() => {
+                        onChange(optValue);
+                        setVisible(false);
+                      }}
+                    >
+                      <Text style={styles.optionText}>{optLabel}</Text>
+                    </Pressable>
+                  );
+                }}
+              />
+            )}
           </View>
         </Pressable>
       </Modal>

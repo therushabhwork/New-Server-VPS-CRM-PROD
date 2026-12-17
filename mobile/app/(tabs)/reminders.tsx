@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    bottom: 96,
+    bottom: 112,
     right: 24,
     width: 48,
     height: 48,

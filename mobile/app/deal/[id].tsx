@@ -11,6 +11,7 @@ import { PipelineProgress } from '../../src/components/details/PipelineProgress'
 import { ExpandableSection } from '../../src/components/details/ExpandableSection';
 import { ActivityUpdates } from '../../src/components/details/ActivityUpdates';
 import { QuickActions } from '../../src/components/details/QuickActions';
+import { ReminderBadge } from '../../src/components/reminders/ReminderBadge';
 import { BottomSheet } from '../../src/components/details/BottomSheet';
 import { EditableFieldRow } from '../../src/components/details/EditableFieldRow';
 import { RemarkBottomSheet } from '../../src/components/remarks/RemarkBottomSheet';
@@ -140,6 +141,7 @@ export default function DealDetailsPage() {
             },
           ]}
         />
+        <ReminderBadge relatedEntityType="deal" relatedEntityId={String(id || '')} />
 
         <PipelineProgress
           title="DEAL PIPELINE"
@@ -155,10 +157,11 @@ export default function DealDetailsPage() {
             { key: 'remark', label: 'Remark', icon: 'message-square', onPress: () => setRemarkOpen(true) },
             { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => setReminderOpen(true) },
             { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => setStatusOpen(true) },
-            { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => {} },
+            { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => router.push(`/deals/quotations/upload/${id}`) },
             { key: 'po', label: 'Convert PO', icon: 'repeat', onPress: () => {} },
           ]}
         />
+        <ReminderBadge relatedEntityType="deal" relatedEntityId={String(id || '')} />
 
         <ExpandableSection title="Contact Information" defaultExpanded>
           <EditableFieldRow label="Contact Name" fieldKey="contactPerson" value={deal.contactPerson || deal.contactName} onSave={handleUpdateField} />

@@ -250,13 +250,13 @@ export default function DashboardScreen() {
             }} 
           />
           <QuickAction
-            title="Add Customer"
-            icon="user"
+            title="Add Deal"
+            icon="briefcase"
             variant="secondary"
             isActive={activeQuickActionIndex === 1}
             onPress={() => {
               setActiveQuickActionIndex(1);
-              router.navigate('/(admin)/customers/new' as any);
+              router.push({ pathname: '/add-account', params: { existingCustomer: 'true' } });
             }}
           />
           <QuickAction 
@@ -344,7 +344,7 @@ export default function DashboardScreen() {
             icon="users" 
             variant="bento"
             style={{ width: bentoCardWidth }}
-            onPress={() => router.push('/customers')} 
+            onPress={() => router.push('/all-customers')} 
           />
           <StatCard 
             title="Quotations" 

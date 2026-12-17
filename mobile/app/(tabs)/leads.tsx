@@ -154,8 +154,8 @@ export default function LeadsScreen() {
         <View style={styles.cardHeader}>
           <Text style={styles.cardId}>#{accNo}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: statusBg, marginRight: 8 }]}>
-              <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)', marginRight: 8 }]}>
+              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
             </View>
             <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4 }}>
               <Feather name="trash-2" size={14} color="#DC2626" />

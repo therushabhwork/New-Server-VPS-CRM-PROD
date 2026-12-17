@@ -10,6 +10,7 @@ import { PipelineProgress } from '../../src/components/details/PipelineProgress'
 import { ExpandableSection } from '../../src/components/details/ExpandableSection';
 import { ActivityUpdates } from '../../src/components/details/ActivityUpdates';
 import { QuickActions } from '../../src/components/details/QuickActions';
+import { ReminderBadge } from '../../src/components/reminders/ReminderBadge';
 import { BottomSheet } from '../../src/components/details/BottomSheet';
 import { EditableFieldRow } from '../../src/components/details/EditableFieldRow';
 import { RemarkBottomSheet } from '../../src/components/remarks/RemarkBottomSheet';
@@ -126,10 +127,11 @@ export default function LeadDetailScreen() {
             { key: 'remark', label: 'Remark', icon: 'message-square', onPress: () => setRemarkOpen(true) },
             { key: 'reminder', label: 'Reminder', icon: 'bell', onPress: () => setReminderOpen(true) },
             { key: 'status', label: 'Status', icon: 'check-circle', onPress: () => setStatusOpen(true) },
-            { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => {} },
+            { key: 'doc', label: 'Document', icon: 'file-text', onPress: () => router.push(`/accounts/documents/add/${id}`) },
             { key: 'po', label: 'Convert PO', icon: 'repeat', onPress: () => {} },
           ]}
         />
+        <ReminderBadge relatedEntityType="account" relatedEntityId={String(id || '')} />
         <ExpandableSection title="Contact & Address" defaultExpanded>
           <EditableFieldRow label="Contact Person" fieldKey="contactPerson" value={lead.contactPerson} onSave={handleUpdateField} />
           <EditableFieldRow label="Phone" fieldKey="phone" value={lead.phone || lead.contactMobile} onSave={handleUpdateField} />

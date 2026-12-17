@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   },
   mobileListContent: {
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 100,
   },
   paginationWrapper: {
     paddingTop: 8,

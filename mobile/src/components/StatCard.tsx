@@ -63,7 +63,7 @@ export function StatCard({
   const textColor = theme.accent;
   const titleColor = colors.textPrimary;
   const iconColor = colors.dashboardIconColor;
-  const badgeBgColor = theme.bg;
+  const badgeBgColor = colors.primaryLight;
 
   // Calculate rounded milestone (e.g. 38 -> 30, 22 -> 20)
   const numVal = typeof value === 'number' ? value : parseInt(String(value), 10);
@@ -261,9 +261,9 @@ const styles = StyleSheet.create({
     opacity: 0.95,
   },
   iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',

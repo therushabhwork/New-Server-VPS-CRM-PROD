@@ -253,13 +253,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   statusBadge: {
-    backgroundColor: '#E8EBF2',
+    backgroundColor: 'rgba(198, 40, 40, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
   },
   statusText: {
-    color: '#33447D',
+    color: '#C62828',
     fontSize: 12,
     fontWeight: '600',
   },

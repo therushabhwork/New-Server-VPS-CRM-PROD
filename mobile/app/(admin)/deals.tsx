@@ -108,7 +108,7 @@ export default function DealsScreen() {
     const jobNo = item.jobNo || '-';
     
     // Status color
-    let statusColor = '#33447D';
+    let statusColor = '#C62828';
     let statusBg = '#E8EBF2';
     const s = status.toLowerCase();
     if (s === 'won') { statusColor = '#38a169'; statusBg = '#f0fff4'; }
@@ -119,8 +119,8 @@ export default function DealsScreen() {
         <View style={styles.cardHeader}>
           <Text style={styles.cardId}>{dealNo}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: statusBg, marginRight: 8 }]}>
-              <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)', marginRight: 8 }]}>
+              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
             </View>
             <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4 }}>
               <Feather name="trash-2" size={14} color="#DC2626" />

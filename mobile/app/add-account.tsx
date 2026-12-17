@@ -18,12 +18,10 @@ export default function AddAccountPage() {
   }, []);
 
   const handleNavigateToAccounts = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else if (user?.role === 'admin') {
-      router.replace('/(admin)/leads');
+    if (user?.role === 'admin') {
+      router.replace('/(admin)/dashboard');
     } else {
-      router.replace('/(tabs)/leads');
+      router.replace('/(tabs)/dashboard');
     }
   };
 

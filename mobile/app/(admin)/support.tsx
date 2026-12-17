@@ -327,7 +327,7 @@ export default function SupportRequestsScreen() {
           {!isSearchVisible && (
             <ListControls
               onSearch={setSearchQuery}
-              onAddPress={() => router.push('/(admin)/support/new')}
+              onAddPress={() => router.push('/add-support')}
               addLabel="Add SR"
               variant="slider"
             />
