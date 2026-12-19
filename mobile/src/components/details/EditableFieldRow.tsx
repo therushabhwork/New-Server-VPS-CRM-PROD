@@ -52,7 +52,6 @@ export function EditableFieldRow({ label, value, fieldKey, onSave }: EditableFie
           <Text style={styles.value} numberOfLines={2}>
             {saving ? 'Saving...' : value != null && String(value) !== '' ? String(value) : '-'}
           </Text>
-          <Feather name="edit-2" size={13} color={colors.primary} />
         </TouchableOpacity>
       )}
     </View>

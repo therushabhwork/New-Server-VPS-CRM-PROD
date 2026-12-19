@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 
 interface ReminderEmptyStateProps {
@@ -10,14 +10,20 @@ interface ReminderEmptyStateProps {
 export function ReminderEmptyState({ onAdd }: ReminderEmptyStateProps) {
   return (
     <View style={styles.card}>
-      <View style={styles.topRow}>
-        <Feather name="bell" size={16} color={colors.textSecondary} />
-        <Text style={styles.title}>NO UPCOMING REMINDER</Text>
+      <View style={styles.leftRow}>
+        <View style={styles.iconCircle}>
+          <FontAwesome5 name="bell" size={16} color={colors.primary} />
+        </View>
+        <View style={styles.textWrap}>
+          <Text style={styles.title}>Upcoming Reminder</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            No upcoming reminder scheduled.
+          </Text>
+        </View>
       </View>
-      <Text style={styles.subtitle}>Schedule your next follow-up.</Text>
+
       <TouchableOpacity style={styles.addBtn} onPress={onAdd} activeOpacity={0.7}>
-        <Feather name="plus" size={14} color={colors.primary} />
-        <Text style={styles.addText}>Add Reminder</Text>
+        <Text style={styles.addText}>+ Add Reminder</Text>
       </TouchableOpacity>
     </View>
   );
@@ -25,42 +31,48 @@ export function ReminderEmptyState({ onAdd }: ReminderEmptyStateProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    borderRadius: 12,
-    padding: 12,
-    marginHorizontal: 16,
-    marginBottom: 12,
-  },
-  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+    gap: 10,
   },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 10,
+  },
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FCE8EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  textWrap: { flex: 1 },
   title: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.textSecondary,
-    letterSpacing: 0.3,
+    color: '#202124',
   },
   subtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-    marginBottom: 8,
+    fontSize: 12,
+    color: '#777777',
+    marginTop: 1,
   },
   addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: colors.primaryVeryLight,
-    borderWidth: 1,
-    borderColor: colors.primaryLight,
+    paddingLeft: 10,
+    borderLeftWidth: 1,
+    borderLeftColor: '#E8E8E8',
+    paddingVertical: 4,
   },
   addText: {
     fontSize: 12,

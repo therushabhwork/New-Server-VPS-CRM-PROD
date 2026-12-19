@@ -6,7 +6,8 @@ import { BackHandler } from 'react-native';
 import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
-import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { SectionSummaryCard } from '../../src/components/cards/SectionSummaryCard';
+import { SupportListCard } from '../../src/components/support/SupportListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
@@ -21,7 +22,7 @@ const normalizeSupportRequestRecord = (sr: any = {}) => {
   return {
     ...data,
     ...sr,
-    id: sr.id || sr._id,
+    id: sr._id || sr.id || data._id || data.id || sr.srNumber || data.srNumber || sr.legacyId,
     srNumber,
     title: sr.subject || data.title || sr.title || '',
     subject: sr.subject || data.title || sr.title || '',
@@ -194,70 +195,22 @@ export default function SupportRequestsScreen() {
     else if (s === 'escalated') { statusColor = '#e53e3e'; statusBg = '#fff5f5'; }
 
     return (
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => router.push(`/support/${item._id || item.id}`)}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{srNo}</Text>
-          <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-            <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.cardTitle}>{custName}</Text>
-
-        <View style={styles.cardDivider} />
-
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Service Type</Text>
-            <Text style={styles.cardValue}>{serviceType}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          {!isClosedTab ? (
-            <View style={styles.cardGridItem}>
-              <Text style={styles.cardLabel}>Service Date</Text>
-              <Text style={styles.cardValue}>{serviceDate}</Text>
-            </View>
-          ) : (
-            <>
-              <View style={styles.cardGridItem}>
-                <Text style={styles.cardLabel}>Closed On</Text>
-                <Text style={styles.cardValue}>{closedOn}</Text>
-              </View>
-              <View style={styles.cardGridItem}>
-                <Text style={styles.cardLabel}>Closed By</Text>
-                <Text style={styles.cardValue}>{closedBy}</Text>
-              </View>
-            </>
-          )}
-        </View>
-
-        <View style={styles.updateInfo}>
-          <Text style={styles.updateLabel}>Last Updated</Text>
-          <Text style={styles.updateValue}>{lastUpdated}</Text>
-        </View>
-
-        {isSupportUser && s !== 'closed' && s !== 'resolved' && !isClosedTab && (
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={() => handleCloseRequest(item._id || item.id)}
-          >
-            <Text style={styles.closeBtnText}>Close</Text>
-          </TouchableOpacity>
-        )}
-
-        {!isSupportUser && (
-          <View style={styles.viewDetailsBtn}>
-            <Text style={styles.viewDetailsText}>View Request</Text>
-            <Feather name="chevron-right" size={16} color="#C62828" />
-          </View>
-        )}
-      </TouchableOpacity>
+      <SupportListCard
+        srNumber={srNo}
+        customerName={custName}
+        subject={item.subject || item.title}
+        status={status}
+        serviceType={serviceType}
+        owner={owner}
+        dateLabel={isClosedTab ? 'Closed On' : 'Service Date'}
+        dateValue={isClosedTab ? closedOn : serviceDate}
+        lastUpdated={lastUpdated}
+        closedBy={closedBy}
+        isClosedTab={isClosedTab}
+        canClose={Boolean(isSupportUser && s !== 'closed' && s !== 'resolved' && !isClosedTab)}
+        onCloseRequest={() => handleCloseRequest(item._id || item.id)}
+        onViewDetails={() => router.push(`/support/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -313,12 +266,13 @@ export default function SupportRequestsScreen() {
             <ResultsHeader count={filteredData.length} />
           ) : (
             !isClosedTab && (
-              <SummaryWidget
+              <SectionSummaryCard
                 title="Open Requests"
                 totalCount={data.filter(d => {
                   const s = (d.status || '').toLowerCase();
                   return s !== 'closed' && s !== 'resolved';
                 }).length}
+                icon="headphones"
                 metrics={summaryMetrics}
               />
             )

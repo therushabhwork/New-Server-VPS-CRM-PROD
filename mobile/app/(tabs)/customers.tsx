@@ -6,6 +6,8 @@ import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
 import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { SectionSummaryCard } from '../../src/components/cards/SectionSummaryCard';
+import { EntityListCard } from '../../src/components/cards/EntityListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
@@ -109,54 +111,22 @@ export default function CustomersScreen() {
     const email = item.email || '-';
 
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{custNo}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{status}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4, marginLeft: 4 }}>
-              <Feather name="trash-2" size={14} color="#DC2626" />
-            </TouchableOpacity>
-          </View>
-        </View>
-        
-        <Text style={styles.cardTitle}>{name}</Text>
-        
-        <View style={styles.cardDivider} />
-        
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Category</Text>
-            <Text style={styles.cardValue}>{category}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Added Date</Text>
-            <Text style={styles.cardValue}>{addedDate}</Text>
-          </View>
-        </View>
-
-        <View style={styles.contactInfo}>
-          <View style={styles.contactRow}>
-            <Feather name="phone" size={14} color="#718096" style={styles.contactIcon} />
-            <Text style={styles.contactText}>{phone}</Text>
-          </View>
-          <View style={styles.contactRow}>
-            <Feather name="mail" size={14} color="#718096" style={styles.contactIcon} />
-            <Text style={styles.contactText}>{email}</Text>
-          </View>
-        </View>
-        
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => setSelectedCustomer(item)}>
-          <Text style={styles.viewDetailsText}>View Details</Text>
-          <Feather name="chevron-right" size={16} color="#C62828" />
-        </TouchableOpacity>
-      </View>
+      <EntityListCard
+        icon="user"
+        primaryId={String(custNo)}
+        title={String(name)}
+        subtitle={String(category === '-' ? '' : category)}
+        status={String(status)}
+        meta={[
+          { label: 'Owner', value: String(owner) },
+          { label: 'Added Date', value: String(addedDate) },
+          { label: 'Phone', value: String(phone) },
+          { label: 'Email', value: String(email) },
+        ]}
+        viewLabel="View Details"
+        onDelete={() => handleDelete(itemId)}
+        onViewDetails={() => setSelectedCustomer(item)}
+      />
     );
   };
 
@@ -183,10 +153,11 @@ export default function CustomersScreen() {
           {isSearchVisible ? (
             <ResultsHeader count={filteredData.length} />
           ) : (
-            <SummaryWidget 
-              title="Customers" 
-              totalCount={data.length} 
-              metrics={summaryMetrics} 
+            <SectionSummaryCard
+              title="Customers"
+              totalCount={data.length}
+              icon="users"
+              metrics={summaryMetrics}
             />
           )}
           

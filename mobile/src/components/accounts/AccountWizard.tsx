@@ -458,10 +458,10 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistin
                 onChangeText={(val) => update('contactEmail', val)}
               />
               <FormField
-                label="Contact Phone"
+                label="Contact Mobile"
                 keyboardType="phone-pad"
-                value={form.contactPhone}
-                onChangeText={(val) => update('contactPhone', val)}
+                value={form.contactMobile}
+                onChangeText={(val) => update('contactMobile', val)}
               />
               {!showSecondaryPhone ? (
                 <Pressable
@@ -481,12 +481,6 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistin
                   onChangeText={setSecondaryPhone}
                 />
               )}
-              <FormField
-                label="Contact Mobile"
-                keyboardType="phone-pad"
-                value={form.contactMobile}
-                onChangeText={(val) => update('contactMobile', val)}
-              />
             </>
           )}
 

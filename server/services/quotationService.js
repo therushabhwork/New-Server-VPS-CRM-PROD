@@ -668,8 +668,36 @@ const syncQuotationToLeadsAndDeals = async (quotationRecord) => {
     const isApproved = String(quotationRecord.status || '').toLowerCase() === 'approved'
 
     if (isApproved && siblingQuotes.length > 1) {
+      const norm = (v) => String(v || '').trim().toLowerCase()
+      const targetProject = norm(quotationRecord.projectName || quotationRecord.data?.projectName)
+      const targetAccount = norm(
+        quotationRecord.accountName ||
+        quotationRecord.companyName ||
+        quotationRecord.customerName ||
+        quotationRecord.data?.accountName ||
+        quotationRecord.data?.companyName
+      )
+      const targetParentId = String(quotationRecord.parentQuotationId || quotationRecord.id || '')
+      const targetBaseNo = norm(
+        (quotationRecord.quotationNumber || quotationRecord.quoteNumber || '').replace(/-R\d+$/i, '')
+      )
+
       for (const sq of siblingQuotes) {
-        if (String(sq.id) !== String(quotationRecord.id)) {
+        if (String(sq.id) === String(quotationRecord.id)) continue
+        const sqProject = norm(sq.projectName || sq.data?.projectName)
+        const sqAccount = norm(
+          sq.accountName || sq.companyName || sq.customerName || sq.data?.accountName || sq.data?.companyName
+        )
+        const sqParentId = String(sq.parentQuotationId || sq.id || '')
+        const sqBaseNo = norm((sq.quotationNumber || sq.quoteNumber || '').replace(/-R\d+$/i, ''))
+
+        const sameProject = !targetProject || sqProject === targetProject
+        const sameAccount = !targetAccount || sqAccount === targetAccount
+        const sameRecordFamily =
+          (targetParentId && sqParentId === targetParentId) ||
+          (targetBaseNo && sqBaseNo === targetBaseNo)
+
+        if (sameProject && sameAccount && sameRecordFamily) {
           try {
             await quotationRepo.update(sq.id, { status: 'SUPERSEDED', data: { ...sq.data, status: 'SUPERSEDED' } })
           } catch (e) {

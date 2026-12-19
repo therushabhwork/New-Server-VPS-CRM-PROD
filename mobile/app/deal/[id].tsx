@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { resolveOwnerName, useUserMap } from '../../src/utils/userLookup';
 import apiClient from '../../src/api/client';
 import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 import { AppHeader } from '../../src/components/ui/AppHeader';
@@ -22,6 +23,7 @@ import { colors } from '../../src/theme/colors';
 export default function DealDetailsPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
+  const userMap = useUserMap();
   const handleBack = () => {
     router.replace((user?.role === 'admin' ? '/(admin)/deals' : '/(tabs)/deals') as any);
   };
@@ -114,12 +116,12 @@ export default function DealDetailsPage() {
   return (
     <RootBottomNav>
       <AppHeader title="Deal Details" showBack onBack={handleBack} />
-      <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+      <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 160 }}>
         <DetailHeader
           title={deal.dealName || deal.projectName || deal.title || 'Deal Details'}
           subtitle={deal.customerName ? `Customer: ${deal.customerName}` : undefined}
           status={deal.status || deal.stage || 'New'}
-          owner={deal.dealOwner || deal.ownerUserId}
+          owner={resolveOwnerName(deal.dealOwner || deal.ownerUserId, userMap)}
           meta={deal.dealNo ? `Deal No: ${deal.dealNo}` : undefined}
         />
 
@@ -141,12 +143,11 @@ export default function DealDetailsPage() {
             },
           ]}
         />
-        <ReminderBadge relatedEntityType="deal" relatedEntityId={String(id || '')} />
 
         <PipelineProgress
           title="DEAL PIPELINE"
           currentStage={deal.stage || deal.status}
-          owner={deal.dealOwner || deal.ownerUserId}
+          owner={resolveOwnerName(deal.dealOwner || deal.ownerUserId, userMap)}
           updatedAt={deal.updatedAt}
         />
 

@@ -6,6 +6,8 @@ import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
 import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { SectionSummaryCard } from '../../src/components/cards/SectionSummaryCard';
+import { EntityListCard } from '../../src/components/cards/EntityListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
@@ -13,8 +15,10 @@ import { ResultsHeader } from '../../src/components/ui/ResultsHeader';
 import { colors } from '../../src/theme/colors';
 
 import { formatDealNo } from '../../src/utils/formatters';
+import { resolveOwnerName, useUserMap } from '../../src/utils/userLookup';
 
 export default function DealsScreen() {
+  const userMap = useUserMap();
   const [data, setData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,7 +46,7 @@ export default function DealsScreen() {
     { id: 'dealNo', header: 'Deal No', accessor: (item: any) => formatDealNo(item.dealNo || item.id), width: 100 },
     { id: 'dealName', header: 'Deal Name', accessor: (item: any) => item.dealName || item.name || '-', width: 150 },
     { id: 'dealDate', header: 'Deal Date', accessor: (item: any) => item.dealDate || item.createdAt ? new Date(item.dealDate || item.createdAt).toLocaleDateString() : '-', width: 100 },
-    { id: 'dealOwner', header: 'Deal Owner', accessor: (item: any) => item.dealOwner || item.ownerUserId || '-', width: 120 },
+    { id: 'dealOwner', header: 'Deal Owner', accessor: (item: any) => resolveOwnerName(item.dealOwner || item.ownerUserId, userMap), width: 120 },
     { id: 'dealType', header: 'Deal Type', accessor: (item: any) => item.dealType || item.type || '-', width: 120 },
     { id: 'dealStatus', header: 'Deal Status', accessor: (item: any) => item.dealStatus || item.status || '-', width: 100 },
     { id: 'projectName', header: 'Project Name', accessor: (item: any) => item.projectName || item.project || '-', width: 150 },
@@ -100,7 +104,7 @@ export default function DealsScreen() {
     const name = item.dealName || item.name || '-';
     const status = item.dealStatus || item.status || '-';
     const project = item.projectName || item.project || '-';
-    const owner = item.dealOwner || item.ownerUserId || '-';
+    const owner = resolveOwnerName(item.dealOwner || item.ownerUserId, userMap);
     const dealType = item.dealType || item.type || '-';
     const date = item.dealDate || item.createdAt ? new Date(item.dealDate || item.createdAt).toLocaleDateString() : '-';
     const dealVal = item.dealValue ? `₹${item.dealValue.toLocaleString()}` : '-';
@@ -116,69 +120,22 @@ export default function DealsScreen() {
     else if (s === 'lost') { statusColor = '#e53e3e'; statusBg = '#fff5f5'; }
 
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{dealNo}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)', marginRight: 8 }]}>
-              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4 }}>
-              <Feather name="trash-2" size={14} color="#DC2626" />
-            </TouchableOpacity>
-          </View>
-        </View>
-        
-        <Text style={styles.cardTitle}>{name}</Text>
-        <Text style={styles.cardSubtitle}>{project}</Text>
-        
-        <View style={styles.cardDivider} />
-        
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Deal Type</Text>
-            <Text style={styles.cardValue}>{dealType}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Deal Date</Text>
-            <Text style={styles.cardValue}>{date}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Deal Value</Text>
-            <Text style={styles.cardValue}>{dealVal}</Text>
-          </View>
-        </View>
-
-        <View style={styles.poInfo}>
-          <View style={styles.poRow}>
-            <Text style={styles.poLabel}>Convert PO:</Text>
-            <Text style={styles.poValue}>{convertPo}</Text>
-          </View>
-          <View style={styles.poRow}>
-            <Text style={styles.poLabel}>PO Value:</Text>
-            <Text style={styles.poValue}>{poVal}</Text>
-          </View>
-          <View style={styles.poRow}>
-            <Text style={styles.poLabel}>Job No:</Text>
-            <Text style={styles.poValue}>{jobNo}</Text>
-          </View>
-          {s === 'lost' && (
-            <View style={[styles.poRow, { marginTop: 4 }]}>
-              <Text style={[styles.poLabel, { color: '#e53e3e' }]}>Reason:</Text>
-              <Text style={[styles.poValue, { color: '#e53e3e' }]}>{item.lostOrderReason || '-'}</Text>
-            </View>
-          )}
-        </View>
-        
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/deal/${item._id || item.id}`)}>
-          <Text style={styles.viewDetailsText}>View Details</Text>
-          <Feather name="chevron-right" size={16} color="#33447D" />
-        </TouchableOpacity>
-      </View>
+      <EntityListCard
+        icon="briefcase"
+        primaryId={String(dealNo)}
+        title={String(name)}
+        subtitle={String(project === "-" ? "" : project)}
+        status={String(status)}
+        meta={[
+          { label: "Owner", value: String(owner) },
+          { label: "Type", value: String(dealType) },
+          { label: "Date", value: String(date) },
+          { label: "Deal Value", value: String(dealVal) },
+        ]}
+        viewLabel="View Deal"
+        onDelete={() => handleDelete(itemId)}
+        onViewDetails={() => router.push(`/deal/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -205,10 +162,11 @@ export default function DealsScreen() {
           {isSearchVisible ? (
             <ResultsHeader count={filteredData.length} />
           ) : (
-            <SummaryWidget 
-              title="Deals" 
-              totalCount={data.length} 
-              metrics={summaryMetrics} 
+            <SectionSummaryCard
+              title="Deals"
+              totalCount={data.length}
+              icon="briefcase"
+              metrics={summaryMetrics}
             />
           )}
           

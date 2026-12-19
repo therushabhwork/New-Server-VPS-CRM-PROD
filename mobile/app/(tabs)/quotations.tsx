@@ -7,10 +7,15 @@ import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
 import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { SectionSummaryCard } from '../../src/components/cards/SectionSummaryCard';
+import { EntityListCard } from '../../src/components/cards/EntityListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
 import { ResultsHeader } from '../../src/components/ui/ResultsHeader';
+import { QuotationTabs } from '../../src/components/quotations/QuotationTabs';
+import { QuotationTabType } from '../../src/types/quotations/quotation.types';
+import { filterQuotationsByTab } from '../../src/utils/quotations/quotationMapper';
 import { colors } from '../../src/theme/colors';
 
 export default function QuotationsScreen() {
@@ -19,6 +24,7 @@ export default function QuotationsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [activeTab, setActiveTab] = useState<QuotationTabType>('accounts');
 
   const fetchData = async () => {
     try {
@@ -108,45 +114,23 @@ export default function QuotationsScreen() {
     else if (s === 'sent') { statusColor = '#C62828'; statusBg = '#E8EBF2'; }
 
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{qtNo}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)' }]}>
-              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4, marginLeft: 4 }}>
-              <Feather name="trash-2" size={14} color="#DC2626" />
-            </TouchableOpacity>
-          </View>
-        </View>
-        
-        <Text style={styles.cardTitle}>{company}</Text>
-        <Text style={styles.cardSubtitle}>{project}</Text>
-        
-        <View style={styles.cardDivider} />
-        
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Date</Text>
-            <Text style={styles.cardValue}>{date}</Text>
-          </View>
-        </View>
-
-        <View style={styles.amountInfo}>
-          <Text style={styles.amountLabel}>Amount</Text>
-          <Text style={styles.amountValue}>{amt}</Text>
-        </View>
-        
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/quotation/${item._id || item.id}`)}>
-          <Text style={styles.viewDetailsText}>View Details</Text>
-          <Feather name="chevron-right" size={16} color="#C62828" />
-        </TouchableOpacity>
-      </View>
+      <EntityListCard
+        icon="file-text"
+        iconFamily="Feather"
+        primaryId={String(qtNo)}
+        title={String(company)}
+        subtitle={String(project === "-" ? "" : project)}
+        status={String(status)}
+        meta={[
+          { label: "Owner", value: String(owner) },
+          { label: "Date", value: String(date) },
+          { label: "Amount", value: String(amt) },
+          { label: "Currency", value: String(item.currency || "INR") },
+        ]}
+        viewLabel="View Quotation"
+        onDelete={() => handleDelete(itemId)}
+        onViewDetails={() => router.push(`/quotation/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -179,19 +163,22 @@ export default function QuotationsScreen() {
         <LoadingSkeleton />
       ) : (
         <>
+          <QuotationTabs activeTab={activeTab} onChange={setActiveTab} />
           {isSearchVisible ? (
             <ResultsHeader count={filteredData.length} />
           ) : (
-            <SummaryWidget 
-              title="Quotations" 
-              totalCount={data.length} 
-              metrics={summaryMetrics} 
+            <SectionSummaryCard
+              title="Quotations"
+              totalCount={data.length}
+              icon="file-text"
+              iconFamily="Feather"
+              metrics={summaryMetrics}
             />
           )}
           
           {!isSearchVisible && <ListControls />}
           <ResponsiveList
-            data={filteredData}
+            data={filterQuotationsByTab(filteredData, activeTab)}
             columns={columns}
             keyExtractor={(item: any) => item._id || item.id}
             onRowPress={(item: any) => router.push(`/quotation/${item._id || item.id}`)}

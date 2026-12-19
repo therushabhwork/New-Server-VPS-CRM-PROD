@@ -6,6 +6,8 @@ import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
 import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { AccountSummaryCard } from '../../src/components/accounts/AccountSummaryCard';
+import { AccountListCard } from '../../src/components/accounts/AccountListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
@@ -218,10 +220,11 @@ export default function LeadsScreen() {
           {isSearchVisible ? (
             <ResultsHeader count={filteredData.length} />
           ) : (
-            <SummaryWidget
-              title="Accounts"
+            <AccountSummaryCard
               totalCount={data.length}
-              metrics={summaryMetrics}
+              activeCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'active').length}
+              pendingCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'pending').length}
+              draftCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'draft').length}
             />
           )}
           

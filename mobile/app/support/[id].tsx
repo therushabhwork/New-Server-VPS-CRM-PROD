@@ -1,8 +1,28 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import apiClient from '../../src/api/client';
+import { useAuth } from '../../src/context/AuthContext';
 import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
+import { AppHeader } from '../../src/components/ui/AppHeader';
+import { TicketSummaryCard } from '../../src/components/support-request/TicketSummaryCard';
+import { ConversationHeader } from '../../src/components/support-request/ConversationHeader';
+import { DateSeparator } from '../../src/components/support-request/DateSeparator';
+import { MessageBubble } from '../../src/components/support-request/MessageBubble';
+import { MessageComposer } from '../../src/components/support-request/MessageComposer';
+import { SR_COLORS, srStyles } from '../../src/styles/support-request/supportRequest.styles';
+import { SupportReply, SupportTicket, TimelineItem } from '../../src/types/support-request/supportRequest.types';
+import { buildTimeline } from '../../src/utils/support-request/supportRequest.utils';
 
 export default function SupportDetailScreen() {
   return (
@@ -14,56 +34,122 @@ export default function SupportDetailScreen() {
 
 function SupportDetailContent() {
   const { id } = useLocalSearchParams();
-  const [ticket, setTicket] = useState<any>(null);
-  const [replies, setReplies] = useState<any[]>([]);
+  const { user } = useAuth();
+  const [ticket, setTicket] = useState<SupportTicket | null>(null);
+  const [replies, setReplies] = useState<SupportReply[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [replyText, setReplyText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
-  const fetchData = async () => {
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const fetchData = useCallback(async () => {
+    if (!id) {
+      setIsLoading(false);
+      return;
+    }
+    const targetId = Array.isArray(id) ? id[0] : String(id);
     try {
-      const ticketRes = await apiClient.get(`/support-requests/${id}`);
-      if (ticketRes.data?.success) {
-        setTicket(ticketRes.data.data);
+      let foundTicket: SupportTicket | null = null;
+      try {
+        const ticketRes = await apiClient.get(`/support-requests/${targetId}`);
+        if (ticketRes.data?.success && ticketRes.data?.data) {
+          foundTicket = ticketRes.data.data;
+        }
+      } catch {
+        // Fallback to list endpoint if direct lookup fails (e.g., srNumber/legacyId)
       }
 
-      const repliesRes = await apiClient.get(`/support-requests/${id}/replies`);
-      if (repliesRes.data?.success) {
-        setReplies(repliesRes.data.data || []);
+      if (!foundTicket) {
+        const listRes = await apiClient.get('/support-requests');
+        const list = listRes.data?.data || [];
+        foundTicket =
+          list.find((item: any) => {
+            const data = item?.data && typeof item.data === 'object' ? item.data : {};
+            return (
+              String(item?._id || '') === targetId ||
+              String(item?.id || '') === targetId ||
+              String(item?.srNumber || data?.srNumber || '') === targetId ||
+              String(item?.legacyId || data?.id || '') === targetId
+            );
+          }) || null;
+      }
+
+      if (foundTicket) {
+        setTicket(foundTicket);
+        const resolvedId = foundTicket._id || foundTicket.id || targetId;
+        try {
+          const repliesRes = await apiClient.get(`/support-requests/${resolvedId}/replies`);
+          if (repliesRes.data?.success) {
+            setReplies(repliesRes.data.data || []);
+          }
+        } catch {
+          // Replies may be empty or unavailable
+        }
       }
     } catch (error) {
       console.error('Error fetching ticket details:', error);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    if (id) fetchData();
   }, [id]);
 
-  const handleReply = async () => {
-    if (!replyText.trim()) return;
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleReply = useCallback(async () => {
+    const trimmed = replyText.trim();
+    if (!trimmed || isSubmitting) return;
+
+    const resolvedId = ticket?._id || ticket?.id || (Array.isArray(id) ? id[0] : String(id));
     setIsSubmitting(true);
     try {
-      const response = await apiClient.post(`/support-requests/${id}/reply`, {
-        message: replyText
+      const res = await apiClient.post(`/support-requests/${resolvedId}/reply`, {
+        message: trimmed,
       });
-      if (response.data?.success) {
+      if (res.data?.success) {
         setReplyText('');
-        fetchData(); // Refresh replies
+        await fetchData();
+      } else {
+        Alert.alert('Error', res.data?.message || 'Failed to send reply.');
       }
-    } catch (error) {
-      Alert.alert('Error', 'Failed to send reply');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.message || 'Failed to send reply.');
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [replyText, isSubmitting, ticket, id, fetchData]);
+
+  const timeline = useMemo(() => buildTimeline(replies, user), [replies, user]);
+
+  const renderItem = useCallback(({ item }: { item: TimelineItem }) => {
+    if (item.type === 'date') {
+      return <DateSeparator label={item.label} />;
+    }
+    return (
+      <MessageBubble
+        senderName={item.senderName}
+        avatar={item.avatar}
+        message={item.message}
+        timestamp={item.timestamp}
+        isOwnMessage={item.isOwnMessage}
+      />
+    );
+  }, []);
 
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#33447D" />
+        <ActivityIndicator size="large" color={SR_COLORS.primaryRed} />
       </View>
     );
   }
@@ -77,179 +163,72 @@ function SupportDetailContent() {
   }
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.card}>
-          <Text style={styles.title}>{ticket.subject}</Text>
-
-          <View style={styles.row}>
-            <Text style={styles.label}>Ticket #:</Text>
-            <Text style={styles.value}>{ticket.ticketNo || ticket.id}</Text>
-          </View>
-
-          <View style={styles.row}>
-            <Text style={styles.label}>Status:</Text>
-            <Text style={styles.value}>{ticket.status}</Text>
-          </View>
-
-          <View style={styles.row}>
-            <Text style={styles.label}>Description:</Text>
-            <Text style={styles.value}>{ticket.description || 'N/A'}</Text>
-          </View>
+    <KeyboardAvoidingView
+      style={srStyles.screen}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+    >
+      <AppHeader title="Support Request" showBack />
+      <View style={[styles.body, { paddingBottom: isKeyboardVisible ? 8 : 120 }]}>
+        <TicketSummaryCard ticket={ticket} />
+        <View style={styles.messagesCard}>
+          <ConversationHeader count={replies.length} />
+          <FlatList
+            data={timeline}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            showsVerticalScrollIndicator={true}
+            contentContainerStyle={styles.messagesList}
+            ListEmptyComponent={<Text style={styles.emptyText}>No messages yet.</Text>}
+          />
+          <MessageComposer
+            value={replyText}
+            onChangeText={setReplyText}
+            onSend={handleReply}
+            isSending={isSubmitting}
+          />
         </View>
-
-        <Text style={styles.sectionTitle}>Replies</Text>
-        {replies.length === 0 ? (
-          <Text style={styles.emptyText}>No replies yet.</Text>
-        ) : (
-          replies.map((reply, index) => (
-            <View key={index} style={styles.replyCard}>
-              <Text style={styles.replyMeta}>{reply.userName || reply.user_name || 'User'} - {new Date(reply.createdAt || reply.created_at).toLocaleString()}</Text>
-              <Text style={styles.replyText}>{reply.message || reply.content}</Text>
-            </View>
-          ))
-        )}
-      </ScrollView>
-
-      {/* Reply Input Area */}
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Type your reply..."
-          value={replyText}
-          onChangeText={setReplyText}
-          multiline
-          editable={!isSubmitting}
-        />
-        <TouchableOpacity
-          style={styles.sendButton}
-          onPress={handleReply}
-          disabled={isSubmitting || !replyText.trim()}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.sendButtonText}>Send</Text>
-          )}
-        </TouchableOpacity>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  body: {
     flex: 1,
-    backgroundColor: '#f5f7fa',
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 120,
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 100, // Make room for input area
+  messagesCard: {
+    flex: 1,
+    backgroundColor: SR_COLORS.cardBg,
+    borderRadius: 0,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: SR_COLORS.border,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 0,
+  },
+  messagesList: {
+    paddingTop: 4,
+    paddingBottom: 12,
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  card: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2d3748',
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    paddingBottom: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    marginBottom: 12,
-  },
-  label: {
-    width: 90,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#4a5568',
-  },
-  value: {
-    flex: 1,
-    fontSize: 14,
-    color: '#2d3748',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2d3748',
-    marginBottom: 12,
-  },
-  emptyText: {
-    color: '#718096',
-    fontStyle: 'italic',
-  },
-  replyCard: {
-    backgroundColor: '#ffffff',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: '#33447D',
-  },
-  replyMeta: {
-    fontSize: 12,
-    color: '#718096',
-    marginBottom: 8,
-  },
-  replyText: {
-    fontSize: 14,
-    color: '#2d3748',
+    backgroundColor: SR_COLORS.screenBg,
   },
   errorText: {
-    fontSize: 16,
-    color: '#e53e3e',
+    fontSize: 15,
+    color: SR_COLORS.primaryRed,
   },
-  inputContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    padding: 12,
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    alignItems: 'center',
+  emptyText: {
+    textAlign: 'center',
+    color: SR_COLORS.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 16,
   },
-  input: {
-    flex: 1,
-    backgroundColor: '#f5f7fa',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    maxHeight: 100,
-    minHeight: 40,
-    marginRight: 12,
-  },
-  sendButton: {
-    backgroundColor: '#33447D',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    justifyContent: 'center',
-  },
-  sendButtonText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
-  }
 });

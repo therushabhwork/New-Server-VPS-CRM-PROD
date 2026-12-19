@@ -4,6 +4,11 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../../../src/api/client';
 import { AppHeader } from '../../../src/components/ui/AppHeader';
+import { RevisionHistoryIcon } from '../../../src/components/quotations/RevisionHistoryIcon';
+import { ApproveButton } from '../../../src/components/quotation-approval/ApproveButton';
+import { ApprovalConfirmDialog } from '../../../src/components/quotation-approval/ApprovalConfirmDialog';
+import { ApprovedStatusCard } from '../../../src/components/quotation-approval/ApprovedStatusCard';
+import { useQuotationApproval } from '../../../src/hooks/quotation-approval/useQuotationApproval';
 import { EditableDetailRow } from '../../../src/components/ui/EditableDetailRow';
 import { colors } from '../../../src/theme/colors';
 
@@ -12,6 +17,17 @@ export default function QuotationDetailsScreen() {
   const insets = useSafeAreaInsets();
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const {
+    confirmVisible,
+    isApproving,
+    openConfirm,
+    closeConfirm,
+    confirmApprove,
+  } = useQuotationApproval({
+    quotationId: String(data?._id || data?.id || id || ''),
+    revisionCode: data?.revisionCode,
+    onApproved: () => setData((prev: any) => (prev ? { ...prev, status: 'Approved' } : prev)),
+  });
 
   useEffect(() => {
     const fetchDetails = async () => {
@@ -95,14 +111,20 @@ export default function QuotationDetailsScreen() {
     return '#2d3748';
   };
 
+  const isApproved = String(data?.status || '').toLowerCase() === 'approved';
+  const isRejected = String(data?.status || '').toLowerCase() === 'rejected';
+
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.container, { paddingBottom: insets.bottom }]}>
         <AppHeader title={`Quotation - ${data.quotationNo || data.quotationNumber || data.id || ''}`} showBack onBack={() => fromSearch === 'true' && router.canGoBack() ? router.back() : router.push('/(admin)/quotations')} />
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={true}>
           {sections.map((section, sIdx) => (
             <View key={sIdx} style={[styles.card, sIdx < sections.length - 1 ? { marginBottom: 16 } : undefined]}>
-              <Text style={styles.cardTitle}>{section.title}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.cardTitle}>{section.title}</Text>
+                {sIdx === 0 ? <RevisionHistoryIcon quotationId={String(data._id || data.id || id || '')} /> : null}
+              </View>
               <View style={styles.divider} />
               
               {section.data.map((field: any, idx) => {
@@ -138,6 +160,27 @@ export default function QuotationDetailsScreen() {
               })}
             </View>
           ))}
+          {isApproved ? (
+            <ApprovedStatusCard
+              approvedBy={data?.approvedByName || data?.approvedBy}
+              approvedAt={data?.approvedAt}
+            />
+          ) : !isRejected ? (
+            <ApproveButton
+              isApproving={isApproving}
+              isApproved={isApproved}
+              onPress={openConfirm}
+            />
+          ) : null}
+
+          <ApprovalConfirmDialog
+            visible={confirmVisible}
+            quotationNumber={String(data?.quotationNo || data?.quotationNumber || data?.id || '')}
+            revisionCode={data?.revisionCode}
+            isApproving={isApproving}
+            onConfirm={confirmApprove}
+            onCancel={closeConfirm}
+          />
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -164,6 +207,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
+    paddingBottom: 100,
   },
   card: {
     backgroundColor: '#ffffff',

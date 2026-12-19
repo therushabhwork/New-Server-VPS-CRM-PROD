@@ -125,7 +125,7 @@ export default function UploadDealQuotationScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DocumentHeader
         title="Upload Deal Quotation"
-        subtitle={`Deal #${dealInfo?.dealNumber || dealInfo?.dealNo || resolvedId}`}
+        subtitle={`Deal ${dealInfo?.dealNumber || dealInfo?.dealNo || resolvedId}`}
         onBack={() => router.back()}
       />
       <KeyboardAvoidingView

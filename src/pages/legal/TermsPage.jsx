@@ -63,7 +63,7 @@ export default function TermsPage() {
             <h3>8. Company Business Data</h3>
             <p>Swati CRM may contain confidential business information belonging to the organization using the Service.</p>
             <p>Users must treat company CRM information as confidential and use it only for authorized business purposes.</p>
-            <p>Users must not: Export customer information without authorization, Copy or disclose confidential CRM information without authorization, Use CRM information for unrelated personal purposes, Provide CRM credentials to unauthorized persons, Attempt to access information belonging to another company or tenant.</p>
+            <p>Users must not: Export customer information without authorization, Copy or disclose confidential CRM information without authorization, Use CRM information for unrelated personal purposes, Provide CRM credentials to unauthorized persons, Attempt to access information beyond their authorized role or user-level permissions.</p>
 
             <h3>9. Customer and Third-Party Information</h3>
             <p>Users may enter customer, supplier, partner, contact, or other third-party business information into Swati CRM.</p>
@@ -103,7 +103,7 @@ export default function TermsPage() {
             <p>Users must not: Attempt to gain unauthorized access to Swati CRM, Circumvent authentication or authorization controls, Access another user's account without authorization, Attempt to access another organization's/company's data, Scrape or systematically extract CRM information without authorization, Reverse engineer the application except where expressly permitted by applicable law, Introduce malicious code or software, Upload malware or harmful files, Use the Service for unlawful activities, Export customer or company information without authorization, Share confidential CRM information without authorization, Abuse notification, email, WhatsApp, or communication functionality, Interfere with the operation or availability of the Service, Attempt to bypass security controls, Use Swati CRM for activities unrelated to legitimate business purposes where prohibited by the organization.</p>
 
             <h3>17. Security</h3>
-            <p>Swati CRM uses security measures intended to protect the Service and its data. These may include: HTTPS/TLS, Authentication controls, Password hashing, Token-based authentication, Session management, Role-based authorization, Company-level access isolation, Input validation, Rate limiting, Security headers, Audit logging.</p>
+            <p>Swati CRM uses security measures intended to protect the Service and its data. These include: HTTPS/TLS, Authentication and authorization controls, Password hashing, Token-based authentication, Session management, Role-based and user-level permissions, Input validation, Rate limiting, Security headers, Audit logging.</p>
             <p>Users must cooperate with reasonable security requirements established by their organization.</p>
 
             <h3>18. Suspension and Deactivation</h3>
@@ -149,14 +149,14 @@ export default function TermsPage() {
 
             <h3>27. Governing Law and Legal Compliance</h3>
             <p>Swati CRM and its users must comply with applicable laws and regulations.</p>
-            <p>The applicable governing law, jurisdiction, dispute-resolution provisions, and other contractual matters should be determined by the legal entity operating the Service and the organization's applicable agreements.</p>
+            <p>These Terms and the use of the Service are governed by the laws of India, subject to confirmation of the operating legal entity and its competent jurisdiction.</p>
 
             <h3>28. Contact</h3>
             <p>For questions regarding these Terms:</p>
             <p>
               Swati Group / Lumos Solution<br />
               Support: support@swaticrm.com<br />
-              Privacy: privacy@swaticrm.com<br />
+              Privacy: keval@swatiswitchgears.com<br />
               Website: <a href="https://swaticrm.com/" target="_blank" rel="noopener noreferrer">https://swaticrm.com/</a>
             </p>
           </div>

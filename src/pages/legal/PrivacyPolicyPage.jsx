@@ -290,7 +290,7 @@ export default function PrivacyPolicyPage() {
 
             <h3>17. Data Security</h3>
             <p>Swati CRM uses technical and organizational measures intended to protect information against unauthorized access, alteration, disclosure, or destruction.</p>
-            <p>Depending on the system component, security measures may include: HTTPS/TLS encryption for data in transit, Password hashing, JWT-based authentication, Secure refresh-token handling, Authentication token versioning, Session management, Role-based authorization, Company-level data isolation, Input validation, Rate limiting, Security headers, Access controls, Audit logging.</p>
+            <p>Depending on the system component, security measures include: HTTPS/TLS encryption for data in transit, Password hashing, JWT-based authentication, Secure refresh-token handling, Authentication token versioning, Session management, Role-based authorization, Administrator-controlled access and user-level permissions, Input validation, Rate limiting, Security headers, Access controls, Audit logging.</p>
             <p>No internet-based service can guarantee absolute security. Users should protect their login credentials and immediately report suspected unauthorized access to the appropriate company administrator.</p>
 
             <h3>18. Data Retention</h3>
@@ -336,7 +336,7 @@ export default function PrivacyPolicyPage() {
             <p>For privacy-related questions regarding Swati CRM, contact:</p>
             <p>
               Swati Group / Lumos Solution<br />
-              Privacy Contact: privacy@swaticrm.com<br />
+              Privacy Contact: keval@swatiswitchgears.com<br />
               Support Contact: support@swaticrm.com<br />
               Website: <a href="https://swaticrm.com/" target="_blank" rel="noopener noreferrer">https://swaticrm.com/</a>
             </p>

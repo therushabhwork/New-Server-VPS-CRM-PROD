@@ -95,7 +95,7 @@ export default function AddAccountDocumentScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <DocumentHeader
         title="Add Account Document"
-        subtitle={`Account #${accountNo}`}
+        subtitle={`Account ${accountNo}`}
         onBack={() => router.back()}
       />
       <KeyboardAvoidingView

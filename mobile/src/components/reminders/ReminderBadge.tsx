@@ -103,7 +103,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
-    marginHorizontal: 16,
     marginBottom: 12,
   },
   headerRow: {

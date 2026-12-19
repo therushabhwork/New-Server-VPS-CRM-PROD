@@ -4,6 +4,7 @@ const { createCrudService, emitEntity } = require('./crudServiceFactory')
 const { AppError } = require('../utils/appError')
 const { supportRequest } = require('../validation/schemas')
 const { Types } = require('mongoose')
+const { models } = require('../models/mongoModels')
 
 const DEFAULT_SR_NUMBER_START = 1
 
@@ -288,6 +289,8 @@ const addReply = async (actor, id, message) => {
     sender_id: actor.id || actor._id,
     sender_type: senderType,
     sender_email: actor.email,
+    createdUserName: actor.name || '',
+    createdUserEmail: actor.email || '',
     recipient_id: recipientId,
     recipient_type: recipientType,
     recipient_email: recipientEmail,
@@ -312,7 +315,41 @@ const getReplies = async (actor, id) => {
     support_request_id: { $in: getSupportRequestReplyIds(existing) }
   }).sort({ created_at: 1 }).lean()
 
-  return replies
+  if (!replies.length || !models?.users) return replies
+
+  const numericIds = []
+  const objectIds = []
+  const emails = []
+  for (const r of replies) {
+    const raw = r.created_by ?? r.createdBy ?? r.user_id ?? r.userId
+    if (raw === undefined || raw === null || raw === '') continue
+    const str = String(raw)
+    const num = Number(raw)
+    if (Number.isFinite(num)) numericIds.push(num)
+    else if (Types.ObjectId.isValid(str)) objectIds.push(new Types.ObjectId(str))
+    else emails.push(str.toLowerCase())
+  }
+
+  const orFilters = []
+  if (objectIds.length) orFilters.push({ _id: { $in: objectIds } })
+  if (numericIds.length) orFilters.push({ legacyId: { $in: [...new Set(numericIds)] } })
+  if (emails.length) orFilters.push({ email: { $in: [...new Set(emails)] } })
+  if (!orFilters.length) return replies
+
+  const users = await models.users.find({ $or: orFilters }).select('_id legacyId email name').lean()
+  const userMap = new Map()
+  for (const u of users) {
+    if (u._id) userMap.set(String(u._id), u.name)
+    if (u.legacyId !== undefined && u.legacyId !== null) userMap.set(String(u.legacyId), u.name)
+    if (u.email) userMap.set(String(u.email).toLowerCase(), u.name)
+  }
+
+  return replies.map((r) => {
+    const raw = r.created_by ?? r.createdBy ?? r.user_id ?? r.userId
+    const key = raw !== undefined && raw !== null ? String(raw).toLowerCase() : ''
+    const resolvedName = userMap.get(key) || userMap.get(String(raw))
+    return resolvedName ? { ...r, userName: r.userName || resolvedName } : r
+  })
 }
 
 const getTodoReplies = async (actor) => {

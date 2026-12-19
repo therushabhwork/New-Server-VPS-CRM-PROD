@@ -38,7 +38,7 @@ export default function AccountDeletionPage() {
             <p>Once the deletion is completed, applicable account information is removed from the active user account system and access is revoked.</p>
 
             <h3>4. What Happens When an Account Is Deleted?</h3>
-            <p>Depending on the applicable account and session data, account deletion may result in: Removal of the user's CRM account, Revocation of authentication access, Invalidation of applicable authentication tokens, Termination or invalidation of active sessions, Removal of the user's ability to sign in using the deleted account, Removal of applicable user-device associations, Removal of applicable account profile information from the active user account record.</p>
+            <p>Depending on the applicable account and session data, account deletion removes the user&apos;s CRM account record, revokes authentication access, and prevents further sign-in using the deleted account. Where supported by the backend security mechanisms, active sessions, tokens, and user-device associations are also revoked or invalidated.</p>
             <p>The purpose of these actions is to ensure that a deleted user account can no longer be used to access the CRM.</p>
 
             <h3>5. What Happens to Company Business Records?</h3>
@@ -61,7 +61,7 @@ export default function AccountDeletionPage() {
 
             <h3>8. User Access After Deletion</h3>
             <p>After an administrator deletes an account, the deleted user should no longer be able to authenticate using that account.</p>
-            <p>Existing authentication sessions and applicable tokens are revoked or invalidated according to the CRM's security mechanisms.</p>
+            <p>Existing authentication sessions and applicable tokens are revoked or invalidated where supported by the CRM&apos;s security mechanisms.</p>
             <p>A deleted account cannot be used to regain access to Swati CRM.</p>
 
             <h3>9. Re-Creation of an Account</h3>
@@ -69,7 +69,7 @@ export default function AccountDeletionPage() {
             <p>A newly created account may not be the same technical account as the previously deleted account.</p>
 
             <h3>10. Business Record Retention</h3>
-            <p>The organization may retain company business information after a user's account is deleted where such retention is necessary or appropriate for: Business continuity, Customer relationship management, Contractual obligations, Legal requirements, Security, Fraud prevention, Compliance, Audit, Recordkeeping, Operational requirements.</p>
+            <p>The organization may retain company business information (such as customers, accounts, leads, deals, quotations, purchase orders, job/project records, support requests and replies, attachments, and audit records) after a user&apos;s account is deleted where such retention is necessary or appropriate for: Business continuity, Customer relationship management, Contractual obligations, Legal requirements, Security, Fraud prevention, Compliance, Audit, Recordkeeping, Operational requirements. Where appropriate, personal account information is removed, minimized, or anonymized from retained records. Valid deletion requests are reviewed and processed within a reasonable timeframe (typically within 15 business days).</p>
 
             <h3>11. Privacy Information</h3>
             <p>For more information about the information processed by Swati CRM and how it is protected, please review the Swati CRM Privacy Policy: <a href="https://swaticrm.com/privacy-policy" target="_blank" rel="noopener noreferrer">https://swaticrm.com/privacy-policy</a></p>
@@ -79,7 +79,7 @@ export default function AccountDeletionPage() {
             <p>For questions about account management or deletion, contact the authorized administrator within your organization.</p>
             <p>
               Swati Group / Lumos Solution<br />
-              Privacy Contact: privacy@swaticrm.com<br />
+              Privacy Contact: keval@swatiswitchgears.com<br />
               Support Contact: support@swaticrm.com<br />
               Website: <a href="https://swaticrm.com/" target="_blank" rel="noopener noreferrer">https://swaticrm.com/</a>
             </p>

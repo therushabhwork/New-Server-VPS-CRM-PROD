@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Tabs, Redirect } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { View, ActivityIndicator, StyleSheet, Modal, TouchableOpacity, Text, Linking } from 'react-native';
-import { Feather, FontAwesome5 } from '@expo/vector-icons';
+import { FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '../../src/theme/colors';
 import { RootBottomNav } from '../../src/components/navigation/RootBottomNav';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -60,8 +60,19 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.textSecondary,
         headerShown: false,
         tabBarStyle: [styles.tabBar, { 
-          paddingBottom: safeBottom,
-          height: baseHeight + safeBottom,
+          position: 'absolute',
+          bottom: Math.max(safeBottom, 24) + 20,
+          left: 16,
+          right: 16,
+          borderRadius: 28,
+          borderTopWidth: 0,
+          paddingBottom: 6,
+          height: baseHeight,
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
         }],
         tabBarLabelStyle: styles.tabBarLabel,
       }}
@@ -70,21 +81,21 @@ export default function TabLayout() {
         name="dashboard"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <Feather name="home" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <FontAwesome5 name="home" size={24} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="leads"
         options={{
           title: 'Accounts',
-          tabBarIcon: ({ color }) => <Feather name="user" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <FontAwesome5 name="user" size={24} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="deals"
         options={{
           title: 'Deals',
-          tabBarIcon: ({ color }) => <FontAwesome5 name="handshake" size={20} color={color} />,
+          tabBarIcon: ({ color }) => <FontAwesome5 name="handshake" size={20} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -97,7 +108,7 @@ export default function TabLayout() {
         name="more"
         options={{
           title: 'More',
-          tabBarIcon: ({ color }) => <Feather name="menu" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <FontAwesome5 name="bars" size={24} color={color as string} />,
         }}
       />
       

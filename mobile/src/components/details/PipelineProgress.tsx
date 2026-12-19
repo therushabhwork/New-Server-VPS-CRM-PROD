@@ -4,7 +4,6 @@ import { colors } from '../../theme/colors';
 
 const STAGES = [
   { key: 'new', label: 'New' },
-  { key: 'contacted', label: 'Contacted' },
   { key: 'follow_up', label: 'Follow Up' },
   { key: 'technical_offer', label: 'Technical\nOffer' },
   { key: 'priority_1', label: 'Priority 1' },
@@ -34,6 +33,11 @@ export function PipelineProgress({
   updatedAt,
 }: PipelineProgressProps) {
   const normalized = (currentStage || 'new').toLowerCase().replace(/[\s-]+/g, '_');
+  const poIdx = STAGES.findIndex((s) => s.key === 'convert_to_po');
+  const visibleStages =
+    normalized === 'convert_to_po' && poIdx >= 0
+      ? STAGES.slice(0, poIdx + 1)
+      : STAGES;
   const activeIdx = Math.max(
     0,
     STAGES.findIndex((s) => normalized === s.key || normalized.includes(s.key))
@@ -51,7 +55,7 @@ export function PipelineProgress({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.trackRow}
       >
-        {STAGES.map((stage, idx) => {
+        {visibleStages.map((stage, idx) => {
           const isDone = idx < activeIdx;
           const isCurrent = idx === activeIdx;
           return (

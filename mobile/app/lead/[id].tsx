@@ -106,7 +106,7 @@ export default function LeadDetailScreen() {
   return (
     <RootBottomNav>
       <AppHeader title="Account Details" showBack onBack={handleBack} />
-      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ padding: 10, paddingBottom: 110 }}>
+      <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ padding: 10, paddingBottom: 160 }}>
         <DetailHeader
           title={lead.accountName || lead.customerName || lead.name || lead.title || 'Account Details'}
           subtitle={lead.projectName ? `Project: ${lead.projectName}` : undefined}

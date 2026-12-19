@@ -5,7 +5,8 @@ import { Feather } from '@expo/vector-icons';
 import apiClient from '../../src/api/client';
 import { AppHeader } from '../../src/components/ui/AppHeader';
 import { ResponsiveList } from '../../src/components/ui/ResponsiveList';
-import { SummaryWidget } from '../../src/components/ui/SummaryWidget';
+import { SectionSummaryCard } from '../../src/components/cards/SectionSummaryCard';
+import { AccountListCard } from '../../src/components/accounts/AccountListCard';
 import { ListControls } from '../../src/components/ui/ListControls';
 import { LoadingSkeleton } from '../../src/components/ui/LoadingSkeleton';
 import { InlineSearchBar } from '../../src/components/ui/InlineSearchBar';
@@ -130,48 +131,18 @@ export default function GroupAccountsScreen() {
     const val = item.poValue ? `\u20B9${item.poValue.toLocaleString()}` : '-';
 
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{accNo}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{status}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4, marginLeft: 4 }}>
-              <Feather name="trash-2" size={14} color="#DC2626" />
-            </TouchableOpacity>
-          </View>
-        </View>
-        
-        <Text style={styles.cardTitle}>{name}</Text>
-        <Text style={styles.cardSubtitle}>{project}</Text>
-        
-        <View style={styles.cardDivider} />
-        
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Account Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Category</Text>
-            <Text style={styles.cardValue}>{category}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>State</Text>
-            <Text style={styles.cardValue}>{state}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>PO Value</Text>
-            <Text style={styles.cardValue}>{val}</Text>
-          </View>
-        </View>
-        
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/lead-details/${item._id || item.id}`)}>
-          <Text style={styles.viewDetailsText}>View details</Text>
-          <Feather name="chevron-right" size={16} color="#C62828" />
-        </TouchableOpacity>
-      </View>
+      <AccountListCard
+        accountId={String(accNo)}
+        accountName={String(name)}
+        projectName={String(project === "-" ? "" : project)}
+        status={String(status)}
+        owner={String(owner)}
+        category={String(category)}
+        state={String(state)}
+        poValue={String(val)}
+        onDelete={() => handleDelete(itemId)}
+        onViewDetails={() => router.push(`/lead-details/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -198,11 +169,7 @@ export default function GroupAccountsScreen() {
           {isSearchVisible ? (
             <ResultsHeader count={filteredData.length} />
           ) : (
-            <SummaryWidget 
-              title="My Search Accounts" 
-              totalCount={data.length} 
-              metrics={summaryMetrics} 
-            />
+            <SectionSummaryCard title="My Search Accounts" totalCount={data.length} icon="users" metrics={summaryMetrics} />
           )}
           
           {!isSearchVisible && (

@@ -15,7 +15,10 @@ export function RootBottomNav({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const prefix = user?.role === 'admin' ? '/(admin)' : '/(tabs)';
-  const safeBottom = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 10);
+  const isThreeButtonNav = Platform.OS === 'android' && insets.bottom >= 30;
+  const safeBottom = isThreeButtonNav
+    ? Math.max(insets.bottom - 14, 10)
+    : Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 10);
 
   const tabs = [
     { key: 'dashboard', label: 'Home', icon: 'home', route: `${prefix}/dashboard`, match: ['dashboard'] },
@@ -78,7 +81,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
+    bottom: 24,
     paddingHorizontal: 16,
     paddingTop: 0,
     backgroundColor: 'transparent',
