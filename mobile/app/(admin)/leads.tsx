@@ -16,6 +16,7 @@ import { StageFilterModal } from '../../src/components/ui/StageFilterModal';
 import { useAuth } from '../../src/context/AuthContext';
 import { colors } from '../../src/theme/colors';
 import { resolveStage } from '../../src/utils/resolveStage';
+import { isActivePipelineStatus } from '../../src/utils/statusHelpers';
 
 const ACCOUNT_STAGES = [
   { label: 'All', value: 'All' },
@@ -95,7 +96,7 @@ export default function LeadsScreen() {
     { id: 'jobNo', header: 'Job No', accessor: (item: any) => item.jobNo || '-', width: 100 }
   ];
 
-  const activeCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'active').length;
+  const activeCount = data.filter(d => isActivePipelineStatus(d.status || d.accountStatus)).length;
   const pendingCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'pending').length;
   const draftCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'draft').length;
 
@@ -185,7 +186,7 @@ export default function LeadsScreen() {
           ) : (
             <AccountSummaryCard
               totalCount={data.length}
-              activeCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'active').length}
+              activeCount={activeCount}
               pendingCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'pending').length}
               draftCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'draft').length}
             />

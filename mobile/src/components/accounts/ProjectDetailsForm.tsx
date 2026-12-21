@@ -102,6 +102,7 @@ export function ProjectDetailsForm({
       />
       <SelectField
         label="Deal Owner"
+        required
         value={projectDetails.dealOwner || ''}
         options={activeOwners}
         onChange={(v) => onChange('dealOwner', v)}

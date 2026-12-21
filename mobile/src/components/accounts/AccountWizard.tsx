@@ -135,7 +135,13 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistin
     loadOwners();
   }, []);
 
-  const activeOwners = form.accountCategory === 'LUMOS' ? lumosUsers : form.accountCategory === 'SWATI' ? swatiUsers : [];
+  const categoryKey = String(form.accountCategory || '').trim().toUpperCase();
+  const activeOwners =
+    categoryKey === 'LUMOS'
+      ? lumosUsers
+      : categoryKey === 'SWATI'
+      ? swatiUsers
+      : [...swatiUsers, ...lumosUsers];
 
   const update = <K extends keyof AccountForm>(key: K, value: AccountForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -227,11 +233,21 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistin
 
   const handleNext = () => {
     if (step === 1) {
+      if (isExistingCustomer && !String(projectDetails.dealOwner || '').trim()) {
+        Alert.alert('Validation Error', 'Deal Owner is required.');
+        return;
+      }
       const step1Errors = validateStep1();
       if (Object.keys(step1Errors).length > 0) {
         setErrors(step1Errors);
         return;
       }
+    }
+
+    const contactsStep = isExistingCustomer ? 2 : 3;
+    if (step === contactsStep && !String(form.contactMobile || '').trim()) {
+      Alert.alert('Validation Error', 'Contact Mobile is required.');
+      return;
     }
 
     const totalSteps = isExistingCustomer ? 3 : 4;
@@ -459,6 +475,7 @@ export const AccountWizard = React.forwardRef<AccountWizardRef, { initialExistin
               />
               <FormField
                 label="Contact Mobile"
+                required
                 keyboardType="phone-pad"
                 value={form.contactMobile}
                 onChangeText={(val) => update('contactMobile', val)}

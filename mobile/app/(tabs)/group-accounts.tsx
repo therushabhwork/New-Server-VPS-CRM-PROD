@@ -15,6 +15,7 @@ import { StageFilterModal } from '../../src/components/ui/StageFilterModal';
 import { useAuth } from '../../src/context/AuthContext';
 import { colors } from '../../src/theme/colors';
 import { resolveStage } from '../../src/utils/resolveStage';
+import { isActivePipelineStatus } from '../../src/utils/statusHelpers';
 
 const ACCOUNT_STAGES = [
   { label: 'All', value: 'All' },
@@ -81,7 +82,7 @@ export default function GroupAccountsScreen() {
     { id: 'jobNo', header: 'Job No', accessor: (item: any) => item.jobNo || '-', width: 100 }
   ];
 
-  const activeCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'active').length;
+  const activeCount = data.filter(d => isActivePipelineStatus(d.status || d.accountStatus)).length;
   const pendingCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'pending').length;
   const draftCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'draft').length;
 

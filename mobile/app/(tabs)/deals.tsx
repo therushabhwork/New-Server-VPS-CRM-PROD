@@ -16,8 +16,11 @@ import { colors } from '../../src/theme/colors';
 
 import { formatDealNo } from '../../src/utils/formatters';
 import { resolveOwnerName, useUserMap } from '../../src/utils/userLookup';
+import { isActivePipelineStatus, normalizeStatusKey } from '../../src/utils/statusHelpers';
+import { useAuth } from '../../src/context/AuthContext';
 
 export default function DealsScreen() {
+  const { user } = useAuth();
   const userMap = useUserMap();
   const [data, setData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,9 +60,9 @@ export default function DealsScreen() {
     { id: 'lostOrderReason', header: 'Lost Order Reason', accessor: (item: any) => item.lostOrderReason || '-', width: 150 }
   ];
 
-  const openCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'open').length;
-  const wonCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'won').length;
-  const lostCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'lost').length;
+  const openCount = data.filter(d => isActivePipelineStatus(d.status || d.dealStatus)).length;
+  const wonCount = data.filter(d => normalizeStatusKey(d.status || d.dealStatus) === 'convert_to_po').length;
+  const lostCount = data.filter(d => normalizeStatusKey(d.status || d.dealStatus) === 'rejected').length;
   const convertedCount = data.filter(d => d.convertPo === true).length;
 
   const summaryMetrics = [
@@ -70,6 +73,18 @@ export default function DealsScreen() {
   ];
 
   const filteredData = data.filter(item => {
+    if (user && String(user.role || '').toLowerCase() !== 'admin') {
+      const u = user as any;
+      const userTokens = new Set(
+        [u.id, u.legacyId, u._id, u.name, u.email]
+          .filter((v) => v !== undefined && v !== null && v !== '')
+          .map((v) => String(v).toLowerCase())
+      );
+      const itemTokens = [item.ownerUserId, item.dealOwner, item.createdBy, item.assignedTo]
+        .filter((v) => v !== undefined && v !== null && v !== '')
+        .map((v) => String(v).toLowerCase());
+      if (!itemTokens.some((t) => userTokens.has(t))) return false;
+    }
     if (!searchQuery) return true;
     const searchString = `
       ${item.dealNo || ''}
@@ -104,7 +119,7 @@ export default function DealsScreen() {
     const name = item.dealName || item.name || '-';
     const status = item.dealStatus || item.status || '-';
     const project = item.projectName || item.project || '-';
-    const owner = resolveOwnerName(item.dealOwner || item.ownerUserId, userMap);
+    const owner = item.ownerName || item.dealOwnerName || resolveOwnerName(item.dealOwner || item.ownerUserId, userMap);
     const dealType = item.dealType || item.type || '-';
     const date = item.dealDate || item.createdAt ? new Date(item.dealDate || item.createdAt).toLocaleDateString() : '-';
     const dealVal = item.dealValue ? `₹${item.dealValue.toLocaleString()}` : '-';

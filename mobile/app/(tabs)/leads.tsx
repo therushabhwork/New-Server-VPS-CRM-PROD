@@ -16,6 +16,7 @@ import { StageFilterModal } from '../../src/components/ui/StageFilterModal';
 import { useAuth } from '../../src/context/AuthContext';
 import { colors } from '../../src/theme/colors';
 import { resolveStage } from '../../src/utils/resolveStage';
+import { isActivePipelineStatus } from '../../src/utils/statusHelpers';
 
 const ACCOUNT_STAGES = [
   { label: 'All', value: 'All' },
@@ -95,7 +96,7 @@ export default function LeadsScreen() {
     { id: 'jobNo', header: 'Job No', accessor: (item: any) => item.jobNo || '-', width: 100 }
   ];
 
-  const activeCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'active').length;
+  const activeCount = data.filter(d => isActivePipelineStatus(d.status || d.accountStatus)).length;
   const pendingCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'pending').length;
   const draftCount = data.filter(d => (d.status || d.accountStatus || '').toLowerCase() === 'draft').length;
 
@@ -144,56 +145,19 @@ export default function LeadsScreen() {
     const state = item.accountState || item.state || '-';
     const val = item.poValue ? `\u20B9${item.poValue.toLocaleString()}` : '-';
 
-    let statusColor = '#33447D';
-    let statusBg = '#E8EBF2';
-    const s = status.toLowerCase();
-    if (s === 'active') { statusColor = '#38a169'; statusBg = '#f0fff4'; }
-    else if (s === 'inactive' || s === 'lost') { statusColor = '#e53e3e'; statusBg = '#fff5f5'; }
-    else if (s === 'pending') { statusColor = '#dd6b20'; statusBg = '#feebc8'; }
-
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>#{accNo}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(198, 40, 40, 0.12)', marginRight: 8 }]}>
-              <Text style={[styles.statusText, { color: '#C62828' }]}>{status}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(itemId)} style={{ padding: 4 }}>
-              <Feather name="trash-2" size={14} color="#DC2626" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <Text style={styles.cardTitle}>{name}</Text>
-        <Text style={styles.cardSubtitle}>{project}</Text>
-
-        <View style={styles.cardDivider} />
-
-        <View style={styles.cardGrid}>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Account Owner</Text>
-            <Text style={styles.cardValue}>{owner}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>Category</Text>
-            <Text style={styles.cardValue}>{category}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>State</Text>
-            <Text style={styles.cardValue}>{state}</Text>
-          </View>
-          <View style={styles.cardGridItem}>
-            <Text style={styles.cardLabel}>PO Value</Text>
-            <Text style={styles.cardValue}>{val}</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity style={styles.viewDetailsBtn} onPress={() => router.push(`/lead/${item._id || item.id}`)}>
-          <Text style={styles.viewDetailsText}>View details</Text>
-          <Feather name="chevron-right" size={16} color="#C62828" />
-        </TouchableOpacity>
-      </View>
+      <AccountListCard
+        accountId={String(accNo)}
+        accountName={String(name)}
+        projectName={String(project === '-' ? '' : project)}
+        status={String(status)}
+        owner={String(owner)}
+        category={String(category)}
+        state={String(state)}
+        poValue={String(val)}
+        onDelete={() => handleDelete(itemId)}
+        onViewDetails={() => router.push(`/lead/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -222,7 +186,7 @@ export default function LeadsScreen() {
           ) : (
             <AccountSummaryCard
               totalCount={data.length}
-              activeCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'active').length}
+              activeCount={activeCount}
               pendingCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'pending').length}
               draftCount={data.filter((a: any) => String(a.status || a.accountStatus || '').toLowerCase() === 'draft').length}
             />

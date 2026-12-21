@@ -8,11 +8,13 @@ import {
   Alert,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LEGAL_URLS } from '../../config/legal';
 
 export default function LegalScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const openLegalPage = async (url: string) => {
     try {
@@ -44,7 +46,15 @@ export default function LegalScreen() {
         }}
       />
 
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, 16),
+            paddingBottom: Math.max(insets.bottom, 24),
+          },
+        ]}
+      >
 
         <View style={styles.header}>
           <Text style={styles.title}>Legal & Privacy</Text>

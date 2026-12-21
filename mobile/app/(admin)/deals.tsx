@@ -15,6 +15,7 @@ import { ResultsHeader } from '../../src/components/ui/ResultsHeader';
 import { colors } from '../../src/theme/colors';
 import { formatDealNo } from '../../src/utils/formatters';
 import { resolveOwnerName, useUserMap } from '../../src/utils/userLookup';
+import { isActivePipelineStatus, normalizeStatusKey } from '../../src/utils/statusHelpers';
 
 export default function DealsScreen() {
   const userMap = useUserMap();
@@ -56,9 +57,9 @@ export default function DealsScreen() {
     { id: 'lostOrderReason', header: 'Lost Order Reason', accessor: (item: any) => item.lostOrderReason || '-', width: 150 }
   ];
 
-  const openCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'open').length;
-  const wonCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'won').length;
-  const lostCount = data.filter(d => (d.status || d.dealStatus || '').toLowerCase() === 'lost').length;
+  const openCount = data.filter(d => isActivePipelineStatus(d.status || d.dealStatus)).length;
+  const wonCount = data.filter(d => normalizeStatusKey(d.status || d.dealStatus) === 'convert_to_po').length;
+  const lostCount = data.filter(d => normalizeStatusKey(d.status || d.dealStatus) === 'rejected').length;
   const convertedCount = data.filter(d => d.convertPo === true).length;
 
   const summaryMetrics = [

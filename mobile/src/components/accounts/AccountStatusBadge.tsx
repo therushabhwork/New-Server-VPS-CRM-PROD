@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { toTitleCase } from '../../utils/statusHelpers';
 
 interface AccountStatusBadgeProps {
   status: string;
@@ -19,7 +20,7 @@ export function AccountStatusBadge({ status }: AccountStatusBadgeProps) {
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <Text style={[styles.text, { color: text }]} numberOfLines={1}>
-        {status || 'New'}
+        {toTitleCase(status)}
       </Text>
     </View>
   );
