@@ -5,3 +5,4 @@ mongodb-local/
 .agents/
 openspec/
 graphify-out/
+server/scripts/backups/
