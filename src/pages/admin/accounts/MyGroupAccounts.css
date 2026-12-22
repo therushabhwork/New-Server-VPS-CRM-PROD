@@ -1037,6 +1037,8 @@
 }
 
 .admin-accounts-board-toolbar {
+  position: relative;
+  z-index: 120;
   min-height: 2.6rem;
   margin-bottom: 0.65rem;
   padding: 0.4rem 0.65rem;
@@ -1071,6 +1073,15 @@
   color: #14213d;
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.admin-accounts-toolbar-owner-filter {
+  position: relative;
+  z-index: 120;
+}
+
+.admin-accounts-toolbar-owner-filter > span {
+  white-space: nowrap;
 }
 
 .admin-accounts-toolbar-search-input,

@@ -39,9 +39,6 @@ const normalizeMappedDeal = async (record, accountMap = null) => {
   let formData = {}
   if (accountId !== null) {
     account = accountMap ? accountMap.get(accountId) : null
-    if (!account && !accountMap) {
-      account = await Lead.findOne(byLegacyId(accountId)).lean()
-    }
     if (account) {
       formData = account?.formData && typeof account.formData === 'object' ? account.formData : {}
       if (!linkedAccountName) {
@@ -154,22 +151,6 @@ const mapDeals = async (records = []) => {
     }
   })
   const accountMap = new Map()
-  if (missingAccountIds.size > 0) {
-    try {
-      const idList = Array.from(missingAccountIds)
-      const accounts = await Lead.find({
-        $or: [{ legacyId: { $in: idList } }, { id: { $in: idList } }],
-      }).lean()
-      accounts.forEach((acc) => {
-        const key = acc.legacyId ?? acc.id
-        if (key !== undefined && key !== null) {
-          accountMap.set(Number(key), acc)
-        }
-      })
-    } catch (err) {
-      console.warn('Batch account lookup warning in mapDeals:', err.message)
-    }
-  }
   return Promise.all(records.map((r) => normalizeMappedDeal(r, accountMap)))
 }
 
@@ -276,10 +257,7 @@ const listWithFilters = async (actor, filters = {}, { companyWide = false, scope
           { userEmail: emailRegex }
         )
       }
-      if (leadQuery.length > 0) {
-        const matchedLeads = await Lead.find({ $or: leadQuery }, { legacyId: 1, id: 1 }).lean().catch(() => [])
-        linkedAccountIds = matchedLeads.map((l) => l.legacyId ?? l.id).filter(Boolean)
-      }
+      // Read deals exclusively from MongoDB deals collection (no leads lookup)
     }
 
     const mineClauses = []

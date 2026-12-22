@@ -48,7 +48,7 @@ import QuickActionsCard from './components/detail/QuickActionsCard'
 import ActivityUpdatesCard from './components/detail/ActivityUpdatesCard'
 import AdditionalInfoAccordion from './components/detail/AdditionalInfoAccordion'
 
-const HIDDEN_ACCOUNT_ACTION_STAGE_VALUES = new Set(['converted', 'closed', 'contacted', 'order_lost'])
+const HIDDEN_ACCOUNT_ACTION_STAGE_VALUES = new Set(['converted', 'closed', 'contacted', 'order_lost', 'convert_to_po'])
 const ACCOUNT_INFORMATION_STAGE_OPTIONS = ACCOUNT_CHANGE_STATUS_OPTIONS
   .filter((option) => !HIDDEN_ACCOUNT_ACTION_STAGE_VALUES.has(option.value))
   .map((option) => ({
@@ -65,10 +65,15 @@ const REASON_FOR_LOST_OPTIONS = [
 const toSelectOptions = (entries = []) => entries.map((entry) => (
   typeof entry === 'string' ? { value: entry, label: entry } : entry
 ))
-const ACCOUNT_STATUS_OPTIONS = ACCOUNT_STATE_OPTIONS.map((value) => ({
-  value: value.toLowerCase(),
-  label: value,
-}))
+const ACCOUNT_STATUS_OPTIONS = ACCOUNT_STATE_OPTIONS
+  .filter((value) => {
+    const normalized = String(value || '').trim().toLowerCase()
+    return normalized !== 'convert_to_po' && normalized !== 'po converted' && normalized !== 'convert to po'
+  })
+  .map((value) => ({
+    value: value.toLowerCase(),
+    label: value,
+  }))
 const getAccountStatusLabel = (value) => {
   const normalizedValue = String(value || '').trim().toLowerCase()
   return ACCOUNT_STATUS_OPTIONS.find((option) => option.value === normalizedValue || option.label.toLowerCase() === normalizedValue)?.label || value
@@ -150,8 +155,8 @@ const CARD_SECTIONS_CONFIG = [
     key: 'orderQuotation',
     title: 'Order & Quotation Details',
     fields: [
-      { key: 'statusAsPerOrderReceived', label: 'Status as per order received', options: toSelectOptions(ACCOUNT_ORDER_STATUS_OPTIONS) },
-      { key: 'statusAsPerQuotationGiven', label: 'Status as per quotation given', options: toSelectOptions(ACCOUNT_QUOTATION_STATUS_OPTIONS) },
+      { key: 'statusAsPerOrderReceived', label: 'Status as per order received', options: toSelectOptions(ACCOUNT_ORDER_STATUS_OPTIONS).filter((o) => !['convert_to_po', 'po converted', 'convert to po'].includes(String(o.value || '').trim().toLowerCase())) },
+      { key: 'statusAsPerQuotationGiven', label: 'Status as per quotation given', options: toSelectOptions(ACCOUNT_QUOTATION_STATUS_OPTIONS).filter((o) => !['convert_to_po', 'po converted', 'convert to po'].includes(String(o.value || '').trim().toLowerCase())) },
       { key: 'customerRefNo', label: 'Customer reference number' },
       { key: 'customerRefDate', label: 'Customer reference date', type: 'date' },
       { key: 'jobNo', label: 'Job number' },
@@ -845,7 +850,7 @@ const AccountDetailsDrawer = ({
     )
 
     return actionItems.filter((action) => (
-      (action.key !== 'converted-deal' || !alreadyConverted)
+      action.key !== 'converted-deal'
       && (action.key !== 'view-linked-deal' || alreadyConverted)
     ))
   }, [account?.convertedDealId, account?.dealId, account?.isConverted, actionItems, relatedConvertedDeals.length])

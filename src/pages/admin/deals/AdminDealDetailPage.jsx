@@ -71,10 +71,12 @@ const DEAL_SOURCE_SELECT_OPTIONS = DEAL_TYPE_OPTIONS
 const DEAL_SUBSOURCE_SELECT_OPTIONS = ACCOUNT_SOURCE_OPTIONS
 const PRODUCT_CATEGORY_SELECT_OPTIONS = ACCOUNT_CATEGORY_OPTIONS
 
-const MANAGE_DEAL_LIFECYCLE_STATUS_OPTIONS = DEAL_LIFECYCLE_STATUS_OPTIONS.map((option) => ({
-  ...option,
-  label: option.value === 'Convert To PO' ? 'PO Converted' : option.label,
-}))
+const MANAGE_DEAL_LIFECYCLE_STATUS_OPTIONS = DEAL_LIFECYCLE_STATUS_OPTIONS
+  .filter((option) => option.value !== 'Convert To PO')
+  .map((option) => ({
+    ...option,
+    label: option.value === 'Convert To PO' ? 'PO Converted' : option.label,
+  }))
 
 const HIDDEN_MANAGE_DEAL_STATUS_VALUES = new Set(['converted', 'closed', 'contacted', 'order_lost', 'order_received'])
 const STATUS_OPTIONS = ACCOUNT_CHANGE_STATUS_OPTIONS.filter((option) => (
@@ -813,13 +815,13 @@ const AdminDealDetailPage = () => {
     { key: 'productCategoryOther', label: 'Product Category', value: deal.productCategory, rawValue: deal.productCategory, type: 'select', options: PRODUCT_CATEGORY_SELECT_OPTIONS, mappingKey: 'productCategory' },
     { key: 'customerReferenceNumber', label: 'Customer Ref. No.', value: deal.customerReferenceNumber, rawValue: deal.customerReferenceNumber, type: 'text' },
     { key: 'jobNoOther', label: 'Job No.', value: deal.jobNo, rawValue: deal.jobNo, type: 'text', mappingKey: 'jobNo' },
-    { key: 'quotationCustomerStatus', label: 'Status of Customer as per Quotation Given', value: deal.quotationCustomerStatus, rawValue: deal.quotationCustomerStatus, type: 'select', options: CUSTOMER_QUOTATION_STATUS_OPTIONS },
+    { key: 'quotationCustomerStatus', label: 'Status of Customer as per Quotation Given', value: deal.quotationCustomerStatus, rawValue: deal.quotationCustomerStatus, type: 'select', options: CUSTOMER_QUOTATION_STATUS_OPTIONS.filter((o) => !['convert_to_po', 'po converted', 'convert to po'].includes(String(o.value || '').trim().toLowerCase())) },
   ]
 
   const otherDetailsCol3 = [
     { key: 'consultantName', label: 'Consultant Name', value: deal.consultantName, rawValue: deal.consultantName, type: 'text' },
     { key: 'gstin', label: 'GSTIN', value: deal.gstin, rawValue: deal.gstin, type: 'text' },
-    { key: 'dealStatusOther', label: 'Customer Status', value: deal.dealStatus || 'NEW', rawValue: deal.dealStatus || 'new', type: 'select', options: STATUS_OPTIONS, mappingKey: 'dealStatus' },
+    { key: 'dealStatusOther', label: 'Customer Status', value: deal.dealStatus || 'NEW', rawValue: deal.dealStatus || 'new', type: 'select', options: STATUS_OPTIONS.filter((option) => option.value !== 'convert_to_po'), mappingKey: 'dealStatus' },
   ]
 
   return (

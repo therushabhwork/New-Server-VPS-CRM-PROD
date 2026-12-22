@@ -22,6 +22,7 @@ import { buildAdminAccountBoardReturnUrl, buildAdminAccountDrawerUrl } from '../
 import { getAccountsBoardData } from '../../../features/adminAccounts/selectors/getAccountsBoardData'
 import { getAccountById } from '../../../features/adminAccounts/selectors/getAccountById'
 import { getAccountOwnerOptionLabel, getCachedAccountOwnerOptions, loadAccountOwnerOptions } from '../../../features/adminAccounts/utils/accountOwnerOptions'
+import SearchableDropdown from '../../../components/common/SearchableDropdown'
 import { buildCrmAccountActionUrl } from '../crm-actions/CRMActionPage'
 import BulkUploadAccountsPage from './BulkUploadAccountsPage'
 import AccountDetailsDrawer from './AccountDetailsDrawer'
@@ -635,9 +636,14 @@ const AccountActionPlaceholderPage = () => {
         <div className="admin-accounts-action-form-grid">
           <label className="admin-accounts-bulk-field admin-accounts-action-field-full">
             Account Owner
-            <select value={ownerName} onChange={(event) => setOwnerName(event.target.value)}>
-              {ownerOptions.map((owner) => <option key={owner.id} value={owner.name}>{getAccountOwnerOptionLabel(owner)}</option>)}
-            </select>
+            <SearchableDropdown
+              options={ownerOptions.map((owner) => ({ value: owner.name, label: getAccountOwnerOptionLabel(owner) }))}
+              value={ownerName}
+              onChange={(val) => setOwnerName(val)}
+              placeholder="Select Account Owner"
+              searchPlaceholder="Search owner..."
+              ariaLabel="Account Owner"
+            />
           </label>
         </div>
       )

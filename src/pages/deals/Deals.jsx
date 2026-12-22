@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import SearchableDropdown from '../../components/common/SearchableDropdown'
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
 import {
@@ -6485,25 +6486,29 @@ const Deals = ({ isAdmin = false, variantKey = 'default', customViewDefinition =
           </div>
 
           <div className="deals-crm-owner-filter-bar">
-            <label className="deals-crm-owner-filter">
-              <span>Role Selection</span>
-              <select value={appliedOwnerWiseOwnerId || filters.ownerUserId || 'all'} onChange={(event) => handleOwnerFilterChange(event.target.value)} aria-label="Filter deals by owner">
-                {roleSelectionOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {variantKey !== 'view' ? (
+              <label className="deals-crm-owner-filter">
+                <span>Role Selection</span>
+                <SearchableDropdown
+                  options={roleSelectionOptions}
+                  value={appliedOwnerWiseOwnerId || filters.ownerUserId || 'all'}
+                  onChange={(val) => handleOwnerFilterChange(val)}
+                  placeholder="Role Selection"
+                  searchPlaceholder="Search role..."
+                  ariaLabel="Filter deals by owner"
+                />
+              </label>
+            ) : null}
             <label className="deals-crm-owner-filter">
               <span>Deal Status</span>
-              <select value={dealStatusTableFilter} onChange={(event) => setDealStatusTableFilter(event.target.value)} aria-label="Filter deals by status">
-                {DEAL_STATUS_FILTER_OPTIONS.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              <SearchableDropdown
+                options={DEAL_STATUS_FILTER_OPTIONS.map((option) => ({ value: option.key, label: option.label }))}
+                value={dealStatusTableFilter}
+                onChange={(val) => setDealStatusTableFilter(val)}
+                placeholder="Deal Status"
+                searchPlaceholder="Search deal status..."
+                ariaLabel="Filter deals by status"
+              />
             </label>
           </div>
 

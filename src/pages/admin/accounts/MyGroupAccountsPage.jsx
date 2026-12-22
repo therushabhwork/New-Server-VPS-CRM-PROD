@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { FiChevronDown } from 'react-icons/fi'
 import Button from '../../../components/common/Button'
 import Modal from '../../../components/common/Modal'
+import SearchableDropdown from '../../../components/common/SearchableDropdown'
 import AccountsStageTabs from '../../../components/admin/accounts/AccountsStageTabs'
 import AccountsLegacyBoard from '../../../components/admin/accounts/AccountsLegacyBoard'
 import AccountsBoardPagination from '../../../components/admin/accounts/AccountsBoardPagination'
@@ -1933,21 +1934,21 @@ const activeStageParam = searchParams.get('stage')
                 aria-label="Search Account Name or Project Name"
               />
             </label>
-            {variantKey !== 'viewAll' ? (
-              <label className="admin-accounts-toolbar-owner-filter">
+            {variantKey !== 'viewAll' && variantKey !== 'myAccounts' ? (
+              <div className="admin-accounts-toolbar-owner-filter">
                 <span>Owner:</span>
-                <select
-                  className="admin-accounts-toolbar-owner-select"
+                <SearchableDropdown
+                  options={[
+                    { value: '', label: 'All Owners' },
+                    ...allOwnerNames.map((name) => ({ value: name, label: name })),
+                  ]}
                   value={filters.accountOwner || ''}
-                  onChange={(event) => handleFilterChange('accountOwner', event.target.value)}
-                  aria-label="Filter by Owner"
-                >
-                  <option value="">All Owners</option>
-                  {allOwnerNames.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => handleFilterChange('accountOwner', val)}
+                  placeholder="All Owners"
+                  searchPlaceholder="Search owner..."
+                  ariaLabel="Filter by Owner"
+                />
+              </div>
             ) : null}
             {variantKey === 'viewAll' ? (
               <div className="mga-view-all-filter-group" aria-label="View all account filters">

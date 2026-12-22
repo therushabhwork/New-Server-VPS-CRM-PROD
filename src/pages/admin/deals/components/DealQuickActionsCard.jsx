@@ -186,16 +186,6 @@ export default function DealQuickActionsCard({
             <FaFileAlt style={{ fontSize: '0.75rem', color: iconColor }} />
             <span>Document</span>
           </button>
-
-          <button
-            type="button"
-            className="ad-action-pill-btn"
-            onClick={() => onQuickAction('converted-deal')}
-            title="Convert to PO"
-          >
-            <FaExchangeAlt style={{ fontSize: '0.75rem', color: iconColor }} />
-            <span>Convert to PO</span>
-          </button>
         </div>
 
         {/* Reminders / Assignment Notification Banners */}

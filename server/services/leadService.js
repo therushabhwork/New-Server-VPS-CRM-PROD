@@ -1772,7 +1772,8 @@ const updateLead = async (actor, leadId, payload) => {
 
   const skipAutoConvert = Boolean(payload.skipAutoConvert || payload.isSaveSettings || payload.preserveStatus)
   const hasDealDetails = Boolean(payload.dealName || payload.dealValue || payload.dealDescription || payload.expectedClosureDate || payload.dealOwner)
-  const isStatusConverted = payload.status === 'converted' || payload.stage === 'converted' || payload.accountState === 'converted' || payload.status === 'staged' || payload.stage === 'staged' || payload.accountState === 'staged' || payload.status === 'convert_to_po' || payload.stage === 'convert_to_po' || payload.accountState === 'convert_to_po' || Boolean(payload.poValue)
+  const isConvertToPoPayload = payload.status === 'convert_to_po' || payload.stage === 'convert_to_po' || payload.accountState === 'convert_to_po' || payload.accountStatus === 'PO Converted' || updatedLead.status === 'convert_to_po' || updatedLead.stage === 'convert_to_po' || updatedLead.accountStatus === 'PO Converted'
+  const isStatusConverted = payload.status === 'converted' || payload.stage === 'converted' || payload.accountState === 'converted' || payload.status === 'staged' || payload.stage === 'staged' || payload.accountState === 'staged' || isConvertToPoPayload || Boolean(payload.poValue)
   
   if ((!skipAutoConvert && (hasDealDetails || isStatusConverted)) || updatedLead.isConverted) {
     const { getMongoModel } = require('../models/mongoModels')
@@ -1781,14 +1782,16 @@ const updateLead = async (actor, leadId, payload) => {
     const existingDeal = await Deal.findOne({ accountId: normalizeLeadId(leadId), frontendDeleted: { $ne: true } }).lean()
     
     if (existingDeal) {
-      const dealPayload = buildDealPayloadFromAccount(updatedLead, actor)
       const targetDealId = existingDeal.legacyId || existingDeal.id || existingDeal._id
-      await dealService.update(actor, targetDealId, dealPayload).catch((err) => console.warn('Deal update sync warning:', err.message))
+      if (!isConvertToPoPayload || hasDealDetails) {
+        const dealPayload = buildDealPayloadFromAccount(updatedLead, actor)
+        await dealService.update(actor, targetDealId, dealPayload).catch((err) => console.warn('Deal update sync warning:', err.message))
+      }
       
       const convertedAt = new Date().toISOString()
       const targetState = skipAutoConvert
         ? (updatedLead.status || updatedLead.stage || updatedLead.accountState || existingDeal.status || existingDeal.stage || 'new')
-        : ((updatedLead.status === 'convert_to_po' || updatedLead.stage === 'convert_to_po' || updatedLead.accountStatus === 'PO Converted') ? 'convert_to_po' : ((updatedLead.stage === 'rejected' || updatedLead.status === 'rejected' || updatedLead.accountStatus === 'Rejected') ? 'rejected' : (updatedLead.status === 'staged' || updatedLead.stage === 'staged' ? 'staged' : (updatedLead.status || 'staged'))))
+        : (isConvertToPoPayload ? 'convert_to_po' : ((updatedLead.stage === 'rejected' || updatedLead.status === 'rejected' || updatedLead.accountStatus === 'Rejected') ? 'rejected' : (updatedLead.status || updatedLead.stage || 'convert_to_po')))
       await leadRepository.updateLead(normalizeLeadId(leadId), {
         isConverted: true,
         convertedAt,
@@ -1796,6 +1799,7 @@ const updateLead = async (actor, leadId, payload) => {
         accountId: leadId,
         dealId: targetDealId,
         status: targetState,
+        stage: targetState,
         accountState: targetState,
         formData: {
           ...(updatedLead.formData || {}),
@@ -1804,12 +1808,27 @@ const updateLead = async (actor, leadId, payload) => {
           convertedBy: actor.id,
           dealId: targetDealId,
           status: targetState,
+          stage: targetState,
           accountState: targetState,
         }
       })
       updatedLead = await getLeadById(actor, leadId, { includeGroupScope: false })
     } else if (!updatedLead.isConverted && !skipAutoConvert) {
-      await convertLeadToDeal(actor, leadId).catch((err) => console.warn('Convert lead to deal warning:', err.message))
+      if (isConvertToPoPayload && !hasDealDetails) {
+        await leadRepository.updateLead(normalizeLeadId(leadId), {
+          status: 'convert_to_po',
+          stage: 'convert_to_po',
+          accountState: 'convert_to_po',
+          formData: {
+            ...(updatedLead.formData || {}),
+            status: 'convert_to_po',
+            stage: 'convert_to_po',
+            accountState: 'convert_to_po',
+          }
+        })
+      } else {
+        await convertLeadToDeal(actor, leadId).catch((err) => console.warn('Convert lead to deal warning:', err.message))
+      }
       updatedLead = await getLeadById(actor, leadId, { includeGroupScope: false })
     }
 
@@ -1823,7 +1842,7 @@ const updateLead = async (actor, leadId, payload) => {
       ]
     }).lean()
 
-    const targetCustomerStatus = (updatedLead.status === 'convert_to_po' || updatedLead.stage === 'convert_to_po' || updatedLead.accountStatus === 'PO Converted') ? 'convert_to_po' : (updatedLead.status || updatedLead.stage || 'staged')
+    const targetCustomerStatus = (updatedLead.status === 'convert_to_po' || updatedLead.stage === 'convert_to_po' || updatedLead.accountStatus === 'PO Converted') ? 'convert_to_po' : (updatedLead.status || updatedLead.stage || 'convert_to_po')
     if (existingCustomer) {
       await Customer.updateOne(
         { _id: existingCustomer._id },
@@ -1974,22 +1993,15 @@ const buildDealPayloadFromAccount = (account = {}, actor = {}) => {
 
 const convertLeadToDeal = async (actor, leadId) => {
   const account = await getLeadById(actor, leadId, { includeGroupScope: false })
-  if (account.isConverted || account.dealId) {
-    throw new AppError('This Account is already converted to a Deal.', 409)
-  }
-
-  const deal = await dealService.create(actor, buildDealPayloadFromAccount(account, actor))
-  const convertedDeal = await convertedDealRepository.syncFromDeal(deal)
   const convertedAt = new Date().toISOString()
   const updatedAccount = await leadRepository.updateLead(normalizeLeadId(leadId), {
     isConverted: true,
     convertedAt,
     convertedBy: actor.id,
     accountId: account.id,
-    dealId: deal.id,
-    convertedDealId: convertedDeal?.id || null,
-    status: (account.status === 'convert_to_po' || account.stage === 'convert_to_po' || account.accountStatus === 'PO Converted') ? 'convert_to_po' : 'staged',
-    accountState: (account.status === 'convert_to_po' || account.stage === 'convert_to_po' || account.accountStatus === 'PO Converted') ? 'convert_to_po' : 'staged',
+    status: 'convert_to_po',
+    stage: 'convert_to_po',
+    accountState: 'convert_to_po',
     formData: {
       ...(account.formData || account.raw?.formData || {}),
       ...account,
@@ -1997,44 +2009,11 @@ const convertLeadToDeal = async (actor, leadId) => {
       convertedAt,
       convertedBy: actor.id,
       accountId: account.id,
-      dealId: deal.id,
-      convertedDealId: convertedDeal?.id || null,
-      accountState: (account.status === 'convert_to_po' || account.stage === 'convert_to_po' || account.accountStatus === 'PO Converted') ? 'convert_to_po' : 'staged',
-      status: (account.status === 'convert_to_po' || account.stage === 'convert_to_po' || account.accountStatus === 'PO Converted') ? 'convert_to_po' : 'staged',
+      accountState: 'convert_to_po',
+      stage: 'convert_to_po',
+      status: 'convert_to_po',
     },
   })
-
-  try {
-    const { findUserById } = require('../repositories/userRepository')
-    const assignedUserId = updatedAccount.assignedTo || updatedAccount.ownerUserId || actor.id
-    const userRecord = assignedUserId ? await findUserById(assignedUserId) : null
-    const ownerName = userRecord?.name || updatedAccount.ownerName || updatedAccount.accountOwner || ''
-    const ownerCode = userRecord?.ownerCode || updatedAccount.ownerCode || ''
-
-    const customerPayload = {
-      ...(updatedAccount.formData || {}),
-      name: updatedAccount.accountName || updatedAccount.customerName || updatedAccount.name || 'Converted Deal Customer',
-      email: updatedAccount.email || updatedAccount.contactEmail || null,
-      phone: updatedAccount.phone || updatedAccount.mobile || updatedAccount.contactMobile || null,
-      company: updatedAccount.company || updatedAccount.companyName || null,
-      assignedTo: assignedUserId,
-      accountId: updatedAccount.id,
-      customerOwner: ownerName,
-      customerOwnerName: ownerName,
-      customerOwnerDisplay: ownerName,
-      customerOwnerCode: ownerCode,
-      customerStatus: updatedAccount.status || updatedAccount.accountState || 'pending',
-      customerCategory: updatedAccount.customerCategory || updatedAccount.accountCategory || 'SWATI',
-      contacts: updatedAccount.contacts || [],
-      documents: updatedAccount.documents || []
-    };
-    
-    delete customerPayload.data;
-    
-    await customerService.create(actor, customerPayload)
-  } catch (err) {
-    console.warn('Could not auto-create customer upon conversion', err)
-  }
 
   await emitLeadRealtime({
     action: 'updated',
@@ -2043,13 +2022,8 @@ const convertLeadToDeal = async (actor, leadId) => {
     assignedUserId: updatedAccount.assignedTo,
     previousLead: account,
   })
-  emitConvertedDealRealtime('created', convertedDeal, actor)
 
-  return {
-    account: updatedAccount,
-    deal,
-    convertedDeal,
-  }
+  return { account: updatedAccount }
 }
 
 const normalizeBulkIds = (ids) => {
