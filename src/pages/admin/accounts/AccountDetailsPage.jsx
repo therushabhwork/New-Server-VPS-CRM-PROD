@@ -183,7 +183,7 @@ const AccountDetailsPage = () => {
     || ''
   const isConvertedAccount = Boolean(account?.isConverted || account?.dealId || account?.convertedDealId || relatedConvertedDeals.length > 0)
   const visibleDetailActionItems = DETAIL_ACTION_ITEMS.filter((action) => (
-    (action.key !== 'converted-deal' || !isConvertedAccount)
+    action.key !== 'converted-deal'
     && (action.key !== 'view-linked-deal' || isConvertedAccount)
   ))
 

@@ -1469,7 +1469,7 @@ const CRMActionPage = () => {
             <FaTimes style={{ marginRight: '6px' }} /> Close
           </Button>
           <Button type="submit" className="btn-red-theme">
-            <FaSave style={{ marginRight: '6px' }} /> Save
+            <FaSave style={{ marginRight: '6px' }} /> {isPoConversion ? 'Convert To PO' : 'Save'}
           </Button>
         </div>
       </form>

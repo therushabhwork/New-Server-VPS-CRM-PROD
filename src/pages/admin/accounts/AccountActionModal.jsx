@@ -707,7 +707,11 @@ const AccountActionModal = ({ account, actionKey, onClose, onSaved }) => {
           <div className="admin-accounts-placeholder-actions">
             <Button type="button" variant="outline" className="btn-red-theme" onClick={onClose}>Close</Button>
             <Button type="submit" className="btn-red-theme" disabled={isSaving}>
-              {actionKey === 'send-mail' ? 'Open Mail' : actionKey === 'converted-deal' ? 'Convert To PO' : 'Save'}
+              {actionKey === 'send-mail'
+                ? 'Open Mail'
+                : (actionKey === 'converted-deal' || (actionKey === 'change-status' && shouldShowAccountPoDetails(stage)))
+                  ? 'Convert To PO'
+                  : 'Save'}
             </Button>
           </div>
         </form>

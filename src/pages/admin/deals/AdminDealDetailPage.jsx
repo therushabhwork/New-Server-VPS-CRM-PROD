@@ -78,7 +78,7 @@ const MANAGE_DEAL_LIFECYCLE_STATUS_OPTIONS = DEAL_LIFECYCLE_STATUS_OPTIONS
     label: option.value === 'Convert To PO' ? 'PO Converted' : option.label,
   }))
 
-const HIDDEN_MANAGE_DEAL_STATUS_VALUES = new Set(['converted', 'closed', 'contacted', 'order_lost', 'order_received'])
+const HIDDEN_MANAGE_DEAL_STATUS_VALUES = new Set(['converted', 'closed', 'contacted', 'order_lost', 'order_received', 'convert_to_po'])
 const STATUS_OPTIONS = ACCOUNT_CHANGE_STATUS_OPTIONS.filter((option) => (
   !HIDDEN_MANAGE_DEAL_STATUS_VALUES.has(option.value)
 )).map((option) => ({
