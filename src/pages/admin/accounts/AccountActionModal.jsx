@@ -128,6 +128,26 @@ const AccountActionModal = ({ account, actionKey, onClose, onSaved }) => {
   const showPoDetails = actionKey === 'change-status' && shouldShowAccountPoDetails(stage)
 
   const handleSaveRemark = async (remarkData) => {
+    if (actionKey === 'change-status' || actionKey === 'converted-deal') {
+      const targetProjectName = String(
+        account.projectName ||
+        account.raw?.projectName ||
+        account.dealName ||
+        account.raw?.dealName ||
+        ''
+      ).trim()
+      if (!targetProjectName) {
+        const msg = 'Please fill the Project Name before changing status.'
+        setFormError(msg)
+        addNotification('error', 'Project Name Required', msg)
+        return
+      }
+      updates = {
+        ...updates,
+        projectName: targetProjectName,
+      }
+    }
+
     setIsSaving(true)
 
     try {
@@ -395,7 +415,27 @@ const AccountActionModal = ({ account, actionKey, onClose, onSaved }) => {
         return
       }
 
-      setIsSaving(true)
+      if (actionKey === 'change-status' || actionKey === 'converted-deal') {
+      const targetProjectName = String(
+        account.projectName ||
+        account.raw?.projectName ||
+        account.dealName ||
+        account.raw?.dealName ||
+        ''
+      ).trim()
+      if (!targetProjectName) {
+        const msg = 'Please fill the Project Name before changing status.'
+        setFormError(msg)
+        addNotification('error', 'Project Name Required', msg)
+        return
+      }
+      updates = {
+        ...updates,
+        projectName: targetProjectName,
+      }
+    }
+
+    setIsSaving(true)
       let base64File = ''
       try {
         base64File = await new Promise((resolve, reject) => {
@@ -433,6 +473,26 @@ const AccountActionModal = ({ account, actionKey, onClose, onSaved }) => {
       window.location.href = `mailto:${encodeURIComponent(account.email)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailMessage)}`
       onClose()
       return
+    }
+
+    if (actionKey === 'change-status' || actionKey === 'converted-deal') {
+      const targetProjectName = String(
+        account.projectName ||
+        account.raw?.projectName ||
+        account.dealName ||
+        account.raw?.dealName ||
+        ''
+      ).trim()
+      if (!targetProjectName) {
+        const msg = 'Please fill the Project Name before changing status.'
+        setFormError(msg)
+        addNotification('error', 'Project Name Required', msg)
+        return
+      }
+      updates = {
+        ...updates,
+        projectName: targetProjectName,
+      }
     }
 
     setIsSaving(true)

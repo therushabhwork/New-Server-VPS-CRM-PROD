@@ -953,7 +953,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Lead = getMongoModel('leads')
 
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1125,8 +1125,36 @@ const updateLead = async (actor, leadId, payload) => {
 
     if (Object.keys(directSet).length > 0) {
       directSet.updatedAt = new Date().toISOString()
-      await Lead.updateMany(
-        { $or: buildLeadIdMatchFilters(leadId) },
+      const targetProjectName = String(
+        payload.projectName ||
+        payload.dealName ||
+        payload.formData?.projectName ||
+        payload.formData?.dealName ||
+        existingLead?.projectName ||
+        existingLead?.dealName ||
+        existingLead?.formData?.projectName ||
+        existingLead?.formData?.dealName ||
+        ''
+      ).trim()
+      const leadFilter = targetProjectName
+        ? {
+            $and: [
+              { $or: buildLeadIdMatchFilters(leadId) },
+              {
+                $or: [
+                  { projectName: targetProjectName },
+                  { dealName: targetProjectName },
+                  { 'formData.projectName': targetProjectName },
+                  { 'formData.dealName': targetProjectName },
+                  { 'data.projectName': targetProjectName },
+                  { 'data.dealName': targetProjectName },
+                ],
+              },
+            ],
+          }
+        : { $or: buildLeadIdMatchFilters(leadId) }
+      await Lead.updateOne(
+        leadFilter,
         { $set: directSet }
       ).catch(() => {})
       const refreshed = await leadRepository.findLeadById(normalizeLeadId(leadId))
@@ -1217,7 +1245,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Lead = getMongoModel('leads')
     const Deal = getMongoModel('deals')
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1254,7 +1282,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Lead = getMongoModel('leads')
     const Deal = getMongoModel('deals')
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1293,7 +1321,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Lead = getMongoModel('leads')
     const Deal = getMongoModel('deals')
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1326,7 +1354,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Lead = getMongoModel('leads')
     const Deal = getMongoModel('deals')
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1397,9 +1425,38 @@ const updateLead = async (actor, leadId, payload) => {
     const LeadModel = getMongoModel('leads')
     const DealModel = getMongoModel('deals')
 
+    const targetProjectName = String(
+      payload.projectName ||
+      payload.dealName ||
+      payload.formData?.projectName ||
+      payload.formData?.dealName ||
+      existingLead?.projectName ||
+      existingLead?.dealName ||
+      existingLead?.formData?.projectName ||
+      existingLead?.formData?.dealName ||
+      ''
+    ).trim()
+
+    const projectNameMatchFilter = targetProjectName
+      ? {
+          $or: [
+            { projectName: targetProjectName },
+            { dealName: targetProjectName },
+            { 'formData.projectName': targetProjectName },
+            { 'formData.dealName': targetProjectName },
+            { 'data.projectName': targetProjectName },
+            { 'data.dealName': targetProjectName },
+          ],
+        }
+      : null
+
     if (LeadModel) {
-      await LeadModel.updateMany(
-        { $or: buildLeadIdMatchFilters(leadId) },
+      const leadFilter = projectNameMatchFilter
+        ? { $and: [{ $or: buildLeadIdMatchFilters(leadId) }, projectNameMatchFilter] }
+        : { $or: buildLeadIdMatchFilters(leadId) }
+
+      await LeadModel.updateOne(
+        leadFilter,
         {
           $set: {
             stage: normalizedTargetStage,
@@ -1419,15 +1476,18 @@ const updateLead = async (actor, leadId, payload) => {
     }
 
     // Conditional Deal Sync: Only sync to deals if matching deal already exists
-    if (DealModel) {
-      const matchingDealCount = await DealModel.countDocuments({
-        $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }],
-        frontendDeleted: { $ne: true },
-      }).catch(() => 0)
+    if (DealModel && targetProjectName) {
+      const dealFilter = {
+        $and: [
+          { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
+          projectNameMatchFilter,
+        ],
+      }
+      const matchingDealCount = await DealModel.countDocuments(dealFilter).catch(() => 0)
 
       if (matchingDealCount > 0) {
-        await DealModel.updateMany(
-          { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
+        await DealModel.updateOne(
+          dealFilter,
           {
             $set: {
               stage: normalizedTargetStage,
@@ -1455,7 +1515,7 @@ const updateLead = async (actor, leadId, payload) => {
     const { getMongoModel } = require('../models/mongoModels')
     const Deal = getMongoModel('deals')
     if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
-      await Deal.updateMany(
+      await Deal.updateOne(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
           $set: {
@@ -1483,7 +1543,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Deal = getMongoModel('deals')
 
     if (Lead) {
-      await Lead.updateMany(
+      await Lead.updateOne(
         { $or: buildLeadIdMatchFilters(leadId) },
         {
           $set: {
@@ -1500,7 +1560,7 @@ const updateLead = async (actor, leadId, payload) => {
     }
 
     if (Deal && !payload.skipDealSync && !payload.isOnlyPoValueUpdate) {
-      await Deal.updateMany(
+      await Deal.updateOne(
         { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
         {
           $set: {
@@ -1533,8 +1593,37 @@ const updateLead = async (actor, leadId, payload) => {
     const Deal = getMongoModel('deals')
     const Customer = getMongoModel('customers')
 
-    await Lead.updateMany(
-      { $or: buildLeadIdMatchFilters(leadId) },
+    const targetProjectName = String(
+      payload.projectName ||
+      payload.dealName ||
+      payload.formData?.projectName ||
+      payload.formData?.dealName ||
+      existingLead?.projectName ||
+      existingLead?.dealName ||
+      existingLead?.formData?.projectName ||
+      existingLead?.formData?.dealName ||
+      ''
+    ).trim()
+
+    const projectNameMatchFilter = targetProjectName
+      ? {
+          $or: [
+            { projectName: targetProjectName },
+            { dealName: targetProjectName },
+            { 'formData.projectName': targetProjectName },
+            { 'formData.dealName': targetProjectName },
+            { 'data.projectName': targetProjectName },
+            { 'data.dealName': targetProjectName },
+          ],
+        }
+      : null
+
+    const leadFilter = projectNameMatchFilter
+      ? { $and: [{ $or: buildLeadIdMatchFilters(leadId) }, projectNameMatchFilter] }
+      : { $or: buildLeadIdMatchFilters(leadId) }
+
+    await Lead.updateOne(
+      leadFilter,
       {
         $set: {
           status: 'convert_to_po',
@@ -1575,8 +1664,14 @@ const updateLead = async (actor, leadId, payload) => {
       }
     ).catch(() => {})
 
-    await Deal.updateMany(
-      { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
+    if (targetProjectName) {
+      await Deal.updateOne(
+        {
+          $and: [
+            { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
+            projectNameMatchFilter,
+          ],
+        },
       {
         $set: {
           stage: 'convert_to_po',
@@ -1619,6 +1714,7 @@ const updateLead = async (actor, leadId, payload) => {
         },
       }
     ).catch(() => {})
+    }
 
     await Customer.updateMany(
       { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }] },
@@ -1655,7 +1751,7 @@ const updateLead = async (actor, leadId, payload) => {
     const Customer = getMongoModel('customers')
     const reasonValue = payload.reasonForLost || payload.reasonForLostOrder || leadPayload.reasonForLost || ''
     
-    await Lead.updateMany(
+    await Lead.updateOne(
       { $or: buildLeadIdMatchFilters(leadId) },
       {
         $set: {
@@ -1687,7 +1783,7 @@ const updateLead = async (actor, leadId, payload) => {
       }
     ).catch(() => {})
 
-    await Deal.updateMany(
+    await Deal.updateOne(
       { $or: [{ accountId: normalizeLeadId(leadId) }, { accountId: String(leadId) }], frontendDeleted: { $ne: true } },
       {
         $set: {
@@ -1936,10 +2032,14 @@ const buildDealPayloadFromAccount = (account = {}, actor = {}) => {
     dealDate: account.dealDate || account.accountDate || account.createdAt || new Date().toISOString().split('T')[0],
     stage: (account.stage === 'convert_to_po' || account.status === 'convert_to_po' || account.accountStatus === 'PO Converted')
       ? 'convert_to_po'
-      : ((account.stage === 'rejected' || account.status === 'rejected' || account.accountStatus === 'Rejected') ? 'rejected' : 'staged'),
+      : ((account.stage === 'rejected' || account.status === 'rejected' || account.accountStatus === 'Rejected')
+          ? 'rejected'
+          : (account.stage || account.status || 'new')),
     status: (account.stage === 'convert_to_po' || account.status === 'convert_to_po' || account.accountStatus === 'PO Converted')
       ? 'convert_to_po'
-      : ((account.stage === 'rejected' || account.status === 'rejected' || account.accountStatus === 'Rejected') ? 'rejected' : 'staged'),
+      : ((account.stage === 'rejected' || account.status === 'rejected' || account.accountStatus === 'Rejected')
+          ? 'rejected'
+          : (account.status || account.stage || 'new')),
     actualDealStatus: account.actualDealStatus || ((account.stage === 'convert_to_po' || account.status === 'convert_to_po') ? 'Won' : ((account.stage === 'rejected' || account.status === 'rejected') ? 'Lost' : null)),
     projectStatus: account.projectStatus || ((account.stage === 'convert_to_po' || account.status === 'convert_to_po') ? 'Won' : ((account.stage === 'rejected' || account.status === 'rejected') ? 'Lost' : null)),
     lostDate: account.lostDate || null,

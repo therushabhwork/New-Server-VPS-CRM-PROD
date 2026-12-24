@@ -1563,7 +1563,30 @@ const activeStageParam = searchParams.get('stage')
   }
 
   const handleSaveAccountDetails = async (accountId, updates) => {
-    const result = await updateAccount(accountId, updates)
+    const isStatusUpdate = Boolean(
+      updates?.status || updates?.stage || updates?.accountState || updates?.accountStatus
+    )
+    let nextUpdates = updates
+    if (isStatusUpdate && !updates?.projectName) {
+      const targetAccount =
+        selectedAccount && String(selectedAccount.raw?.id || selectedAccount.id) === String(accountId)
+          ? selectedAccount
+          : accounts.find((entry) => String(entry.raw?.id || entry.id) === String(accountId))
+      const targetProjectName = String(
+        targetAccount?.projectName ||
+        targetAccount?.raw?.projectName ||
+        targetAccount?.dealName ||
+        targetAccount?.raw?.dealName ||
+        ''
+      ).trim()
+      if (!targetProjectName) {
+        addNotification('error', 'Project Name Required', 'Please fill the Project Name before changing status.')
+        return { success: false }
+      }
+      nextUpdates = { ...updates, projectName: targetProjectName }
+    }
+
+    const result = await updateAccount(accountId, nextUpdates)
 
     if (result.success) {
       const toastKey = `${accountId}:${JSON.stringify(updates)}`

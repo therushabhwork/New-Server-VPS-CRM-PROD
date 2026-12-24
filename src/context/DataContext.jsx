@@ -484,11 +484,20 @@ export const DataProvider = ({ children }) => {
 
     const account = enrichRealtimeRecord(SOCKET_ENTITY_TYPES.ACCOUNT, payload?.record || payload)
 
-    setFrontendAccounts((prev) => (
-      payload?.action === 'created'
-        ? upsertToTop(prev, account)
-        : replaceById(prev, account)
-    ))
+    setFrontendAccounts((prev) => {
+      if (payload?.action === 'created') {
+        return upsertToTop(prev, account)
+      }
+      const targetProjectName = String(account?.projectName || account?.dealName || '').trim()
+      if (!targetProjectName) return prev
+      return prev.map((entry) => {
+        const entryProject = String(entry?.projectName || entry?.dealName || '').trim()
+        if (String(entry.id) === String(account.id) && entryProject === targetProjectName) {
+          return account
+        }
+        return entry
+      })
+    })
   }, [setFrontendAccounts, user])
 
   const handleDealCreated = useCallback((record) => {
@@ -828,7 +837,16 @@ export const DataProvider = ({ children }) => {
         ...(targetPo !== undefined ? (isIsolatedPoUpdate ? { poValue: targetPo } : { poValue: targetPo, dealValue: targetPo }) : {}),
       })
 
-      setFrontendAccounts((prev) => replaceById(prev, account))
+      const targetProjectName = String(account?.projectName || account?.dealName || updates?.projectName || '').trim()
+      if (targetProjectName) {
+        setFrontendAccounts((prev) => prev.map((entry) => {
+          const entryProject = String(entry?.projectName || entry?.dealName || '').trim()
+          if (String(entry.id) === String(account.id) && entryProject === targetProjectName) {
+            return account
+          }
+          return entry
+        }))
+      }
 
       if (targetPo !== undefined && !isIsolatedPoUpdate) {
         setDeals((prev) => prev.map((deal) => {
@@ -880,7 +898,16 @@ export const DataProvider = ({ children }) => {
 
       if (result.account) {
         const account = enrichRealtimeRecord(SOCKET_ENTITY_TYPES.ACCOUNT, result.account)
-        setFrontendAccounts((prev) => replaceById(prev, account))
+        const targetProjectName = String(account?.projectName || account?.dealName || updates?.projectName || '').trim()
+      if (targetProjectName) {
+        setFrontendAccounts((prev) => prev.map((entry) => {
+          const entryProject = String(entry?.projectName || entry?.dealName || '').trim()
+          if (String(entry.id) === String(account.id) && entryProject === targetProjectName) {
+            return account
+          }
+          return entry
+        }))
+      }
       }
 
       if (result.deal) {
